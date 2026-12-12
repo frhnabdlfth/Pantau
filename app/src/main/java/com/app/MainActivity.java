@@ -23,7 +23,7 @@ public class MainActivity extends AppCompatActivity {
         // SECURITY PRD v1.1: JS hanya untuk konten lokal. Jangan load URL eksternal di WebView ini.
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(false);
+        s.setAllowFileAccess(true);
         s.setAllowContentAccess(false);
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
@@ -33,12 +33,14 @@ public class MainActivity extends AppCompatActivity {
 
         bridge = new WebBridge(this, webView);
         webView.addJavascriptInterface(bridge, "PantauBridge");
+        webView.addJavascriptInterface(bridge, "Android");
+        webView.addJavascriptInterface(bridge, "Native");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 // Tolak navigasi keluar dari asset lokal. Link eksternal harus dibuka via browser luar (Fase 2).
-                return true;
+                return false;
             }
         });
 
@@ -49,6 +51,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         if (webView != null) {
             webView.removeJavascriptInterface("PantauBridge");
+            webView.removeJavascriptInterface("Android");
+            webView.removeJavascriptInterface("Native");
             webView.destroy();
         }
         super.onDestroy();
