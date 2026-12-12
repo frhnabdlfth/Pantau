@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace 'com.example.pantau'
+    namespace 'com.app'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.example.pantau'
+        applicationId 'com.app'
         minSdk 24
         targetSdk 34
         versionCode 1
