@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<img src="pantau_logo.webp" style="width:120px; display:block; margin:0 auto;">
 <title>Pantau</title>
 <style>
 :root{
@@ -144,6 +143,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
 </head>
 <body>
 <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+<img src="pantau_logo.webp" style="width:120px; display:block; margin:12px auto 0;" alt="Pantau Logo">
 
 <main id="page-dashboard">
   <div class="app-header">
@@ -472,7 +472,17 @@ function openDetail(id){ const m=state.monitors.find(x=>x.id===id); if(!m) retur
 function closeModal(){ document.getElementById('monitorModal').classList.remove('show'); }
 function confirmDelete(){ state.deletingId=state.editingId; document.getElementById('confirmText').textContent='Monitor ini dan seluruh riwayatnya akan dihapus. Tindakan ini tidak bisa dibatalkan.'; document.getElementById('confirmModal').classList.add('show'); }
 function closeConfirm(){ document.getElementById('confirmModal').classList.remove('show'); }
-function callBridge(name, payload){ if(window.PantauBridge && typeof window.PantauBridge[name]==='function'){ try{ return window.PantauBridge[name](payload||''); }catch(e){ showToast('Gagal menghubungi native: '+name, 'error'); } } else { showToast('Bridge belum tersedia, buka via APK.', 'info', 'Mode Preview'); } }
+// FIX: Jangan kirim '' ke method Java yang 0 argumen, nanti throw
+function callBridge(name, payload){
+  if(window.PantauBridge && typeof window.PantauBridge[name]==='function'){
+    try{
+      if(payload === undefined || payload === null) return window.PantauBridge[name]();
+      return window.PantauBridge[name](payload);
+    }catch(e){ showToast('Gagal menghubungi native: '+name, 'error'); }
+  } else {
+    showToast('Bridge belum tersedia, buka via APK.', 'info', 'Mode Preview');
+  }
+}
 function loadMonitors(){ callBridge('getMonitors'); }
 function saveMonitor(){
   if(!validateMonitorForm()){ showToast('Perbaiki form yang berwarna merah dulu.', 'warning', 'Form Belum Valid'); return; }
