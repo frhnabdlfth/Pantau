@@ -1,4 +1,4 @@
-package com.pantau.app;
+package com.app;
 
 import android.content.ContentValues;
 import android.content.Context;
