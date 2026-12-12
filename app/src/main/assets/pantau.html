@@ -268,7 +268,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     <button type="button" data-type="HTTP" onclick="selectType('HTTP',this)">HTTP</button>
     <button type="button" data-type="TCP" onclick="selectType('TCP',this)">TCP</button>
   </div>
-  <div class="form-row"><div><label>Port</label><input id="fPort" type="number" placeholder="443"><p id="errPort" class="field-error">Port harus 1 - 65535.</p></div><div><label>Expected Status</label><input id="fExpected" value="200"></div></div>
+  <div class="form-row"><div><label>Port</label><input id="fPort" type="number" placeholder="443"><p id="errPort" class="field-error">Port harus 1 - 65535. Untuk TCP wajib diisi.</p></div><div><label>Expected Status</label><input id="fExpected" value="200"></div></div>
   <label>Interval & Timeout</label>
   <div class="form-row"><div><input id="fInterval" type="number" value="60" min="30"></div><div><input id="fTimeout" type="number" value="10" min="1"></div></div>
   <label>Retry sebelum DOWN</label><input id="fRetry" type="number" value="2" min="1">
@@ -298,6 +298,8 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
 
 <script>
 let state = { monitors: [], serviceRunning: false, hasInternet: true, editingId: null, deletingId: null, allowLocalIp: false, selectedType: 'HTTPS', telegramEnabled: 1, historyRange: 'month' };
+function defaultPortFor(type){ if(type==='HTTPS') return 443; if(type==='HTTP') return 80; return null; }
+function fmtResp(ms){ return (ms!=null && ms>=0) ? ms+' ms' : '—'; }
 function icon(name, cls){
   const paths = { check: '<path d="M20 6L9 17l-5-5"/>', alert: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>', refresh: '<path d="M21 12a9 9 0 11-2.64-6.36M21 3v6h-6"/>', wifiOff: '<path d="M2 9l9-6 9 6M5 12l7-5 7 5M8 15l4-3 4 3M12 21v-3"/>' };
   return `<span class="ic ${cls||'sm'}"><svg viewBox="0 0 24 24">${paths[name]||paths.check}</svg></span>`;
@@ -392,7 +394,16 @@ function updateThemeIcon(){
 }
 try{ const s=localStorage.getItem('pantau_theme'); if(s){ document.documentElement.setAttribute('data-theme', s); document.getElementById('themeSelect').value=s; } updateThemeIcon(); }catch(e){}
 function setHistoryRange(r, btn){ state.historyRange=r; document.querySelectorAll('#page-history .segmented button').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); document.getElementById('trendBadge').textContent = r==='week'?'Week':r==='month'?'Month':'6 months'; }
-function selectType(t, btn){ state.selectedType=t; document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); }
+// FIX PORT: HTTPS=443, HTTP=80 auto, TCP wajib isi manual
+function selectType(t, btn){
+  state.selectedType=t;
+  document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  const portInput = document.getElementById('fPort');
+  const def = defaultPortFor(t);
+  if(def != null){ portInput.value = def; portInput.placeholder = String(def) + ' (otomatis)'; }
+  else { portInput.value = ''; portInput.placeholder = 'Wajib isi, cth: 8080'; }
+}
 function selectTelegram(v, btn){ state.telegramEnabled=v; document.querySelectorAll('#monitorModal .segmented button[data-telegram]').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); }
 function isPrivateIp(host){ if(host==='127.0.0.1'||host==='localhost') return true; const m=host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/); if(!m) return false; const a=parseInt(m[1],10), b=parseInt(m[2],10); if(a===10) return true; if(a===172&&b>=16&&b<=31) return true; if(a===192&&b===168) return true; return false; }
 function isValidHost(h){ if(!h) return false; if(/^(\d{1,3}\.){3}\d{1,3}$/.test(h)){ return h.split('.').every(n=>{ const v=parseInt(n,10); return v>=0&&v<=255; }); } return /^[a-zA-Z0-9][a-zA-Z0-9.-]{1,253}$/.test(h) && h.includes('.') && !h.startsWith('-') && !h.endsWith('-'); }
@@ -406,7 +417,14 @@ function validateMonitorForm(){
   if(!isValidHost(host)){ document.getElementById('errHost').textContent='Host tidak valid. Contoh: example.com atau 192.168.1.10'; showFieldError('errHost', true); ok=false; }
   else if(isPrivateIp(host) && !state.allowLocalIp){ document.getElementById('errHost').textContent='IP lokal diblokir. Aktifkan "Izinkan IP Lokal" di Settings.'; showFieldError('errHost', true); ok=false; }
   else showFieldError('errHost', false);
-  if(portVal!==''){ const p=parseInt(portVal,10); if(isNaN(p)||p<1||p>65535){ showFieldError('errPort', true); ok=false; } else showFieldError('errPort', false); } else showFieldError('errPort', false);
+  // FIX PORT VALIDATION: HTTPS/HTTP boleh kosong (auto), TCP wajib isi
+  if(portVal===''){
+    if(state.selectedType==='TCP'){ showFieldError('errPort', true); ok=false; }
+    else showFieldError('errPort', false);
+  } else {
+    const p=parseInt(portVal,10);
+    if(isNaN(p)||p<1||p>65535){ showFieldError('errPort', true); ok=false; } else showFieldError('errPort', false);
+  }
   return ok;
 }
 function statusBadge(s){
@@ -432,14 +450,19 @@ function renderMonitors(){
   const total=state.monitors.length;
   const up=state.monitors.filter(m=>m.current_status==='UP').length;
   const down=state.monitors.filter(m=>m.current_status==='DOWN').length;
-  const uptime = total>0 ? Math.round((up/total)*100) : null;
+  const unknownCount=state.monitors.filter(m=>!m.current_status || m.current_status==='UNKNOWN').length;
+  // FIX: Uptime hanya dari yang sudah dicek (UP+DOWN), UNKNOWN tidak dihitung
+  const checked = up + down;
+  const uptime = checked>0 ? Math.round((up/checked)*100) : null;
   document.getElementById('heroUptime').textContent = uptime==null ? '—' : uptime;
   document.getElementById('heroPct').classList.toggle('hidden', uptime==null);
   document.getElementById('heroBig').classList.toggle('empty', uptime==null);
-  document.getElementById('heroBadge').textContent = total===0 ? 'Belum ada data' : down>0 ? down+' DOWN' : 'Semua UP';
+  // FIX BADGE: UNKNOWN -> Menunggu Check, bukan Semua UP
+  document.getElementById('heroBadge').textContent = total===0 ? 'Belum ada data' : down>0 ? down+' DOWN' : unknownCount>0 ? 'Menunggu Check' : 'Semua UP';
   document.getElementById('heroSub').textContent = total===0 ? 'Tambah monitor untuk mulai memantau.' : `${up} UP • ${down} DOWN • ${total} total`;
   document.getElementById('todaySub').textContent = `${total} monitor • Ketuk untuk detail`;
-  const withResp = state.monitors.filter(m=>m.response_time_ms!=null);
+  // FIX -1 ms: filter hanya >=0
+  const withResp = state.monitors.filter(m=>m.response_time_ms!=null && m.response_time_ms>=0);
   const avg = withResp.length ? Math.round(withResp.reduce((s,m)=>s+m.response_time_ms,0)/withResp.length) : null;
   document.getElementById('avgResp').textContent = avg==null ? '—' : avg+' ms';
   document.getElementById('avgRespSub').textContent = withResp.length ? `dari ${withResp.length} monitor` : 'belum ada data';
@@ -451,7 +474,7 @@ function renderMonitors(){
   if(total===0){ barsEl.style.display='none'; }
   else{
     barsEl.style.display='flex';
-    const bars = state.monitors.slice(0,14).map(m=>`<i class="${dotClass(m.current_status||'UNKNOWN')}" style="height:${m.response_time_ms? Math.min(100, 20 + m.response_time_ms/10):30}%"></i>`).join('');
+    const bars = state.monitors.slice(0,14).map(m=>`<i class="${dotClass(m.current_status||'UNKNOWN')}" style="height:${(m.response_time_ms!=null && m.response_time_ms>=0)? Math.min(100, 20 + m.response_time_ms/10):30}%"></i>`).join('');
     barsEl.innerHTML = bars; trendEl.innerHTML = bars;
   }
   empty.style.display = total===0 ? 'flex' : 'none';
@@ -459,7 +482,7 @@ function renderMonitors(){
     <div class="monitor" onclick="openDetail(${m.id})">
       <div class="monitor-icon ${dotClass(m.current_status||'UNKNOWN')}">${iconFor(m)}</div>
       <div class="monitor-info"><b>${escapeHtml(m.name)}</b><span>${escapeHtml(m.host)} • ${escapeHtml(m.type)}${m.port? ':'+m.port:''}</span></div>
-      <div class="monitor-right"><b>${m.response_time_ms!=null? m.response_time_ms+' ms':'—'}</b><span>${m.last_checked_at? 'Terakhir: '+escapeHtml(m.last_checked_at):'Belum diperiksa'}</span>${statusBadge(m.current_status||'UNKNOWN')}</div>
+      <div class="monitor-right"><b>${fmtResp(m.response_time_ms)}</b><span>${m.last_checked_at? 'Terakhir: '+escapeHtml(m.last_checked_at):'Belum diperiksa'}</span>${statusBadge(m.current_status||'UNKNOWN')}</div>
     </div>`).join('');
   list.innerHTML = html; listFull.innerHTML = html || '<p style="color:var(--muted)">Belum ada monitor.</p>';
   const sel=document.getElementById('historyFilter');
@@ -467,12 +490,12 @@ function renderMonitors(){
   sel.innerHTML='<option value="0">Semua Monitor</option>'+state.monitors.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
   if(curVal) sel.value = curVal;
 }
-function openAddModal(){ state.editingId=null; state.selectedType='HTTPS'; document.getElementById('modalTitle').textContent='Tambah Monitor'; document.getElementById('fName').value=''; document.getElementById('fHost').value=''; document.getElementById('fPort').value=''; document.getElementById('fInterval').value='60'; document.getElementById('fTimeout').value='10'; document.getElementById('fRetry').value='2'; document.getElementById('deleteBtn').classList.add('hidden'); document.getElementById('monitorModal').classList.add('show'); }
-function openDetail(id){ const m=state.monitors.find(x=>x.id===id); if(!m) return; state.editingId=id; state.selectedType=m.type; document.getElementById('modalTitle').textContent='Detail / Edit Monitor'; document.getElementById('fName').value=m.name; document.getElementById('fHost').value=m.host; document.getElementById('fPort').value=m.port||''; document.getElementById('fInterval').value=m.interval_seconds; document.getElementById('fTimeout').value=m.timeout_seconds; document.getElementById('fRetry').value=m.retry_count; document.getElementById('deleteBtn').classList.remove('hidden'); document.getElementById('monitorModal').classList.add('show'); }
+function openAddModal(){ state.editingId=null; state.selectedType='HTTPS'; document.getElementById('modalTitle').textContent='Tambah Monitor'; document.getElementById('fName').value=''; document.getElementById('fHost').value=''; document.getElementById('fPort').value='443'; document.getElementById('fPort').placeholder='443 (otomatis)'; document.getElementById('fInterval').value='60'; document.getElementById('fTimeout').value='10'; document.getElementById('fRetry').value='2'; document.getElementById('deleteBtn').classList.add('hidden'); document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.toggle('active', b.dataset.type==='HTTPS')); document.getElementById('monitorModal').classList.add('show'); }
+function openDetail(id){ const m=state.monitors.find(x=>x.id===id); if(!m) return; state.editingId=id; state.selectedType=m.type; document.getElementById('modalTitle').textContent='Detail / Edit Monitor'; document.getElementById('fName').value=m.name; document.getElementById('fHost').value=m.host; document.getElementById('fPort').value=m.port!=null? m.port : (defaultPortFor(m.type) ?? ''); document.getElementById('fInterval').value=m.interval_seconds; document.getElementById('fTimeout').value=m.timeout_seconds; document.getElementById('fRetry').value=m.retry_count; document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.toggle('active', b.dataset.type===m.type)); document.getElementById('deleteBtn').classList.remove('hidden'); document.getElementById('monitorModal').classList.add('show'); }
 function closeModal(){ document.getElementById('monitorModal').classList.remove('show'); }
 function confirmDelete(){ state.deletingId=state.editingId; document.getElementById('confirmText').textContent='Monitor ini dan seluruh riwayatnya akan dihapus. Tindakan ini tidak bisa dibatalkan.'; document.getElementById('confirmModal').classList.add('show'); }
 function closeConfirm(){ document.getElementById('confirmModal').classList.remove('show'); }
-// FIX: Jangan kirim '' ke method Java yang 0 argumen, nanti throw
+// FIX callBridge: jangan kirim '' ke method Java 0-argumen
 function callBridge(name, payload){
   if(window.PantauBridge && typeof window.PantauBridge[name]==='function'){
     try{
@@ -487,7 +510,10 @@ function loadMonitors(){ callBridge('getMonitors'); }
 function saveMonitor(){
   if(!validateMonitorForm()){ showToast('Perbaiki form yang berwarna merah dulu.', 'warning', 'Form Belum Valid'); return; }
   const btn=document.getElementById('saveBtn'); btn.disabled=true; btn.innerHTML = '<svg class="btn-icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg><span class="btn-text">Menyimpan...</span>';
-  const payload = JSON.stringify({ id: state.editingId, name: document.getElementById('fName').value.trim(), host: document.getElementById('fHost').value.trim(), type: state.selectedType, port: document.getElementById('fPort').value.trim()==='' ? null : parseInt(document.getElementById('fPort').value,10), interval_seconds: parseInt(document.getElementById('fInterval').value,10), timeout_seconds: parseInt(document.getElementById('fTimeout').value,10), retry_count: parseInt(document.getElementById('fRetry').value,10), expected_http_status: document.getElementById('fExpected').value.trim()||'200', telegram_enabled: state.telegramEnabled });
+  // FIX: Port kosong -> kirim default (443/80) atau null untuk TCP (sudah divalidasi)
+  let portVal = document.getElementById('fPort').value.trim();
+  let port = portVal==='' ? defaultPortFor(state.selectedType) : parseInt(portVal,10);
+  const payload = JSON.stringify({ id: state.editingId, name: document.getElementById('fName').value.trim(), host: document.getElementById('fHost').value.trim(), type: state.selectedType, port: port, interval_seconds: parseInt(document.getElementById('fInterval').value,10), timeout_seconds: parseInt(document.getElementById('fTimeout').value,10), retry_count: parseInt(document.getElementById('fRetry').value,10), expected_http_status: document.getElementById('fExpected').value.trim()||'200', telegram_enabled: state.telegramEnabled });
   if(state.editingId) callBridge('updateMonitor', payload); else callBridge('addMonitor', payload);
   setTimeout(()=>{ btn.disabled=false; btn.innerHTML = '<svg class="btn-icon" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><span class="btn-text">Save Monitor</span>'; closeModal(); loadMonitors(); showToast('Monitor berhasil disimpan.', 'success'); }, 400);
 }
@@ -510,7 +536,7 @@ function onServiceStatus(running){
   const dotText=document.getElementById('serviceDotText'); if(dotText) dotText.textContent = running ? 'Service RUNNING • Monitoring lokal' : 'Service OFF • Monitoring lokal';
 }
 function onNetworkStatus(hasInternet){ state.hasInternet = !!hasInternet; document.getElementById('noInternetBanner').classList.toggle('hidden', hasInternet); }
-function onHistoryLoaded(json){ try{ const rows=JSON.parse(json||'[]'); if(rows.length===0){ document.getElementById('historyTable').innerHTML='<p style="color:var(--muted)">Belum ada riwayat.</p>'; return; } document.getElementById('historyTable').innerHTML = rows.map(r=>`<div class="monitor" style="cursor:default"><div class="monitor-icon ${dotClass(r.status)}">${iconFor({current_status:r.status})}</div><div class="monitor-info"><b>${escapeHtml(r.checked_at)}</b><span>${escapeHtml(r.error_type||'OK')}</span></div><div class="monitor-right"><b>${r.response_time_ms!=null? r.response_time_ms+' ms':'—'}</b>${statusBadge(r.status)}</div></div>`).join(''); }catch(e){} }
+function onHistoryLoaded(json){ try{ const rows=JSON.parse(json||'[]'); if(rows.length===0){ document.getElementById('historyTable').innerHTML='<p style="color:var(--muted)">Belum ada riwayat.</p>'; return; } document.getElementById('historyTable').innerHTML = rows.map(r=>`<div class="monitor" style="cursor:default"><div class="monitor-icon ${dotClass(r.status)}">${iconFor({current_status:r.status})}</div><div class="monitor-info"><b>${escapeHtml(r.checked_at)}</b><span>${escapeHtml(r.error_type||'OK')}</span></div><div class="monitor-right"><b>${fmtResp(r.response_time_ms)}</b>${statusBadge(r.status)}</div></div>`).join(''); }catch(e){} }
 function onAllowLocalIpChanged(v){ state.allowLocalIp = !!v; document.getElementById('allowLocalIp').checked = state.allowLocalIp; }
 function refreshStorage(){ callBridge('getStorageStats'); showToast('Memuat info storage...', 'info'); }
 function cleanupHistory(){ callBridge('cleanupHistory'); }
