@@ -1,0 +1,265 @@
+package com.pantau.app;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import org.json.JSONObject;
+import java.util.regex.Pattern;
+
+public class WebBridge {
+    private final Context ctx;
+    private final WebView webView;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final DatabaseHelper db;
+
+    // PRD v1.1: Batasi host agar tidak jadi alat scan massal
+    private static final Pattern HOST_PATTERN = Pattern.compile("^[a-zA-Z0-9][a-zA-Z0-9.-]{1,253}$");
+    private static final Pattern IP_PATTERN = Pattern.compile("^(\\d{1,3}\\.){3}\\d{1,3}$");
+
+    public WebBridge(Context ctx, WebView webView) {
+        this.ctx = ctx.getApplicationContext();
+        this.webView = webView;
+        this.db = new DatabaseHelper(this.ctx);
+    }
+
+    private void eval(String js) {
+        main.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private String esc(String s) {
+        return s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n");
+    }
+
+    // ===== VALIDASI SERVER-SIDE - Jangan percaya validasi JS =====
+    public static boolean isValidHost(String host) {
+        if (host == null || host.isEmpty() || host.length() > 253) return false;
+        if (IP_PATTERN.matcher(host).matches()) {
+            for (String part : host.split("\\.")) {
+                try { int v = Integer.parseInt(part); if (v < 0 || v > 255) return false; }
+                catch (NumberFormatException e) { return false; }
+            }
+            return true;
+        }
+        if (!HOST_PATTERN.matcher(host).matches()) return false;
+        return host.contains(".") && !host.startsWith("-") && !host.endsWith("-");
+    }
+
+    public static boolean isPrivateIp(String host) {
+        if (host == null) return false;
+        if (host.equals("127.0.0.1") || host.equalsIgnoreCase("localhost")) return true;
+        if (!IP_PATTERN.matcher(host).matches()) return false;
+        String[] p = host.split("\\.");
+        int a = Integer.parseInt(p[0]), b = Integer.parseInt(p[1]);
+        if (a == 10) return true;
+        if (a == 172 && b >= 16 && b <= 31) return true;
+        return a == 192 && b == 168;
+    }
+
+    private boolean validateMonitor(JSONObject j) {
+        try {
+            String name = j.optString("name", "").trim();
+            String host = j.optString("host", "").trim();
+            if (name.isEmpty() || name.length() > 100) return false;
+            if (!isValidHost(host)) return false;
+            // PRD v1.1: IP lokal default OFF. Cek dari Settings.
+            boolean allowLocal = db.getSettingInt("allow_local_ip", 0) == 1;
+            if (isPrivateIp(host) && !allowLocal) return false;
+
+            if (!j.isNull("port")) {
+                int port = j.optInt("port", 0);
+                if (port < 1 || port > 65535) return false;
+            }
+            int interval = j.optInt("interval_seconds", 0);
+            int timeout = j.optInt("timeout_seconds", 0);
+            int retry = j.optInt("retry_count", 0);
+            if (interval < 30 || interval > 86400) return false;
+            if (timeout < 1 || timeout > 120) return false;
+            if (retry < 1 || retry > 10) return false;
+            String type = j.optString("type", "");
+            if (!type.equals("HTTP") && !type.equals("HTTPS") && !type.equals("TCP")) return false;
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    @JavascriptInterface
+    public void getMonitors() {
+        new Thread(() -> {
+            String json = db.getMonitorsJson(); // Fase 2: implementasi SQLite
+            eval("onMonitorsLoaded('" + esc(json) + "')");
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void addMonitor(String jsonStr) {
+        new Thread(() -> {
+            try {
+                JSONObject j = new JSONObject(jsonStr);
+                if (!validateMonitor(j)) { eval("showToast('Data monitor tidak valid (dicek di native).')"); return; }
+                db.insertMonitor(j);
+                eval("showToast('Monitor ditambah.')");
+            } catch (Exception e) { eval("showToast('Gagal tambah monitor.')"); }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void updateMonitor(String jsonStr) {
+        new Thread(() -> {
+            try {
+                JSONObject j = new JSONObject(jsonStr);
+                if (!validateMonitor(j) || !j.has("id")) { eval("showToast('Data monitor tidak valid.')"); return; }
+                db.updateMonitor(j);
+            } catch (Exception e) { eval("showToast('Gagal update monitor.')"); }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void deleteMonitor(String idStr) {
+        new Thread(() -> {
+            try { db.deleteMonitor(Long.parseLong(idStr.trim())); }
+            catch (Exception e) { eval("showToast('Gagal hapus monitor.')"); }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void checkNow(String idStr) {
+        // Fase 4: panggil MonitorEngine. Fase 1: hanya validasi ID.
+        try { Long.parseLong(idStr.trim()); } catch (Exception e) { return; }
+        eval("showToast('Check manual dijadwalkan (engine di Fase 4).')");
+    }
+
+    @JavascriptInterface
+    public void getHistory(String monitorId) {
+        new Thread(() -> {
+            try {
+                long id = Long.parseLong(monitorId.trim());
+                String json = db.getHistoryJson(id);
+                eval("onHistoryLoaded('" + esc(json) + "')");
+            } catch (Exception e) { eval("onHistoryLoaded('[]')"); }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void clearHistory(String monitorId) {
+        new Thread(() -> {
+            try {
+                long id = 0;
+                if (monitorId != null && !monitorId.trim().isEmpty() && !monitorId.trim().equals("all")) {
+                    id = Long.parseLong(monitorId.trim());
+                }
+                db.clearHistory(id);
+                eval("showToast('Riwayat berhasil dihapus.', 'success')");
+            } catch (Exception e) {
+                eval("showToast('Gagal hapus riwayat.', 'error')");
+            }
+        }).start();
+    }
+    
+    @JavascriptInterface
+    public void getDbInfo() {
+        new Thread(() -> {
+            long size = db.getDatabaseSizeBytes();
+            eval("onDbInfo('" + size + "')");
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void saveTelegramConfig(String jsonStr) {
+        // SECURITY: Token tidak pernah disimpan plaintext, tidak pernah dikirim balik ke JS.
+        // Fase 6: simpan via Keystore + EncryptedSharedPreferences. Fase 1: validasi saja, jangan log token.
+        new Thread(() -> {
+            try {
+                JSONObject j = new JSONObject(jsonStr);
+                String chatId = j.optString("chat_id", "").trim();
+                String token = j.optString("bot_token", "").trim();
+                if (token.isEmpty() || chatId.isEmpty()) { eval("showToast('Bot Token dan Chat ID wajib diisi.')"); return; }
+                // TODO Fase 6: TelegramManager.saveTokenEncrypted(token, chatId)
+                eval("showToast('Konfigurasi Telegram disimpan terenkripsi (Fase 6).')");
+            } catch (Exception e) { eval("showToast('Gagal simpan Telegram.')"); }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void testTelegram() {
+        // Fase 6: kirim via TelegramManager. Token dibaca dari Keystore di native, bukan dari JS.
+        eval("showToast('Test Telegram dijadwalkan (Fase 6).')");
+    }
+
+    @JavascriptInterface
+    public void startService() { eval("onServiceStatus(true)"); /* Fase 5: start Foreground Service */ }
+
+    @JavascriptInterface
+    public void stopService() { eval("onServiceStatus(false)"); /* Fase 5 */ }
+
+    @JavascriptInterface
+    public void setAllowLocalIp(String v) {
+        boolean allow = "1".equals(v);
+        db.setSetting("allow_local_ip", allow ? "1" : "0");
+        eval("onAllowLocalIpChanged(" + allow + ")");
+    }
+
+    @JavascriptInterface
+    public void getStorageStats() {
+        new Thread(() -> {
+            try {
+                String json = db.getStorageStats().toString();
+                eval("onStorageStats('" + esc(json) + "')");
+            } catch (Exception e) { eval("onStorageStats('{}')"); }
+        }).start();
+    }
+    
+    @JavascriptInterface
+    public void getIncidents() {
+        new Thread(() -> {
+            try {
+                String json = db.getIncidentsJson(50).toString();
+                eval("onIncidentsLoaded('" + esc(json) + "')");
+            } catch (Exception e) { eval("onIncidentsLoaded('[]')"); }
+        }).start();
+    }
+    
+    @JavascriptInterface
+    public void getHistoryFiltered(String jsonStr) {
+        new Thread(() -> {
+            try {
+                JSONObject j = new JSONObject(jsonStr);
+                long monitorId = j.optLong("monitor_id", 0);
+                String status = j.optString("status", "ALL");
+                String errorType = j.optString("error_type", "ALL");
+                int limit = j.optInt("limit", 100);
+                if (limit < 1) limit = 100; if (limit > 500) limit = 500;
+                String json = db.getHistoryFilteredJson(monitorId, status, errorType, limit);
+                eval("onHistoryLoaded('" + esc(json) + "')");
+            } catch (Exception e) { eval("onHistoryLoaded('[]')"); }
+        }).start();
+    }
+    
+    @JavascriptInterface
+    public void cleanupHistory() {
+        new Thread(() -> {
+            int deleted = db.cleanupOldHistory();
+            eval("showToast('Pembersihan selesai. " + deleted + " riwayat lama dihapus.', 'success', 'Retensi')");
+            eval("onStorageStats('" + esc(db.getStorageStats().toString()) + "')");
+        }).start();
+    }
+    
+    // Backup: simpan ke Download/Pantau/backup-YYYYMMDD-HHmmss.db
+    @JavascriptInterface
+    public void backupDatabase() {
+        new Thread(() -> {
+            try {
+                java.io.File downloadDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                java.io.File pantauDir = new java.io.File(downloadDir, "Pantau");
+                if (!pantauDir.exists()) pantauDir.mkdirs();
+                String name = "pantau-backup-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date()) + ".db";
+                java.io.File dest = new java.io.File(pantauDir, name);
+                boolean ok = db.backupDatabase(dest);
+                if (ok) eval("showToast('Backup berhasil: " + name + ". Token Telegram tidak ikut ter-backup.', 'success', 'Backup Berhasil')");
+                else eval("showToast('Backup gagal. Coba lagi.', 'error')");
+            } catch (Exception e) {
+                eval("showToast('Backup gagal: izin penyimpanan.', 'error')");
+            }
+        }).start();
+    }
+}

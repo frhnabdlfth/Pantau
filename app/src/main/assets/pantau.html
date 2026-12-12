@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pantau</title>
+<style>
+:root{
+  --bg:#DDE6EA; --card:#E9EFF2; --card-2:#F4F7F8; --text:#101820; --muted:#5A6B77;
+  --border:1px solid rgba(16,24,32,.08);
+  --primary:#101820; --primary-text:#FFFFFF;
+  --success:#1A7F4A; --danger:#C81E2B; --warning:#9A6700; --info:#1D4ED8;
+  --radius-lg:24px; --radius-md:16px; --radius-pill:99px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ease: cubic-bezier(.22,1,.36,1); --dur: 220ms;
+}
+[data-theme="dark"]{
+  --bg:#101820; --card:#1A242E; --card-2:#22303C; --text:#F4F7F8; --muted:#9AAEBB;
+  --border:1px solid rgba(255,255,255,.10); --primary:#FFFFFF; --primary-text:#101820;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);padding-bottom:88px;overflow-x:hidden}
+button{font-family:inherit}
+.ic{width:20px;height:20px;flex-shrink:0;display:inline-block;vertical-align:middle}
+.ic svg{width:100%;height:100%;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic.lg{width:22px;height:22px} .ic.sm{width:16px;height:16px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUpSheet{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes pulseDot{0%{box-shadow:0 0 0 0 rgba(29,78,216,.35)}70%{box-shadow:0 0 0 8px rgba(29,78,216,0)}100%{box-shadow:0 0 0 0 rgba(29,78,216,0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{0%{transform:scale(.96)}100%{transform:scale(1)}}
+main{animation:fadeUp var(--dur) var(--ease)}
+main.switching{animation:fadeUp var(--dur) var(--ease)}
+.monitor, .hero, .mini-card{animation:fadeUp 320ms var(--ease) both}
+.monitor:nth-child(2){animation-delay:40ms} .monitor:nth-child(3){animation-delay:80ms} .monitor:nth-child(4){animation-delay:120ms}
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:0.01ms!important;animation-delay:0s!important;transition-duration:0.01ms!important} }
+.app-header{position:sticky;top:0;background:var(--bg);padding:14px 16px 8px;z-index:10;display:flex;align-items:center;gap:12px}
+.logo-mark{width:40px;height:40px;border-radius:12px;background:var(--primary);color:var(--primary-text);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-mark .ic{width:22px;height:22px}
+.app-header-text{flex:1;min-width:0}
+.app-header-text h1{margin:0;font-size:19px;font-weight:800;line-height:1.1;letter-spacing:-.3px}
+.app-header-text p{margin:3px 0 0;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.service-dot{width:8px;height:8px;border-radius:50%;background:#94A3B8;display:inline-block;flex:none}
+.service-dot.running{background:var(--success);box-shadow:0 0 0 4px rgba(26,127,74,.15)}
+.icon-btn{width:36px;height:36px;border-radius:50%;border:0;background:var(--card);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:transform 150ms var(--ease)}
+.icon-btn:active{transform:scale(.92)}
+.page-header{position:sticky;top:0;background:var(--bg);padding:14px 16px 8px;z-index:10}
+.page-header h1{margin:0;font-size:19px;font-weight:800}
+.page-header p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+.banner{margin:10px 16px 0;padding:11px 14px;border-radius:var(--radius-md);font-size:13px;font-weight:600;background:var(--card);border:var(--border);display:flex;gap:8px;align-items:flex-start;animation:fadeUp var(--dur) var(--ease);flex-wrap:wrap}
+.banner span:last-child{flex:1;min-width:0}
+.banner.no-internet{background:#FFF3CD;color:#664D00;border-color:#FFE69C}
+[data-theme="dark"] .banner.no-internet{background:#3A2E00;color:#FFE69C}
+.hero{background:var(--card);border:1px solid rgba(16,24,32,.08);border-radius:var(--radius-lg);margin:12px 16px 0;padding:16px}
+.hero-top{display:flex;justify-content:space-between;align-items:center}
+.hero-top span{font-size:13px;color:var(--muted);font-weight:600}
+.pill-badge{background:var(--primary);color:var(--primary-text);font-size:11px;font-weight:700;padding:5px 10px;border-radius:var(--radius-pill)}
+.hero-big{font-size:44px;font-weight:800;line-height:1;margin:10px 0 4px;letter-spacing:-1px;border:none!important;outline:none!important}
+.hero-big small{font-size:20px}
+.hero-big.empty{font-size:36px;color:var(--muted)}
+.hero-sub{font-size:12px;color:var(--muted)}
+.mini-bars{display:flex;gap:4px;align-items:flex-end;height:44px;margin-top:12px;border:none!important;outline:none!important}
+.mini-bars i{display:block;flex:1;background:var(--primary);border-radius:4px 4px 0 0;opacity:.25;transition:height 500ms var(--ease)}
+.mini-bars i.up{opacity:1;background:var(--success)} .mini-bars i.down{opacity:1;background:var(--danger)}
+.section{padding:0 16px}
+.section h2{font-size:16px;margin:20px 0 4px}
+.section p.sub{margin:0 0 10px;color:var(--muted);font-size:12px}
+.monitor{background:var(--card);border:var(--border);border-radius:var(--radius-md);padding:12px;display:flex;gap:12px;align-items:center;margin-bottom:8px;cursor:pointer;transition:transform 180ms var(--ease), box-shadow 180ms var(--ease)}
+.monitor:active{transform:scale(.98);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.monitor-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--card-2)}
+.monitor-icon.up{background:#D9F0E3;color:var(--success)} .monitor-icon.down{background:#FDE0E0;color:var(--danger)} .monitor-icon.unknown{background:#E8EEF1;color:var(--muted)} .monitor-icon.checking{background:#DCE6FF;color:var(--info)}
+.monitor-icon.checking .ic{animation:spin 1s linear infinite}
+.monitor-info{flex:1;min-width:0}
+.monitor-info b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.monitor-info span{font-size:12px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.monitor-right{text-align:right;flex-shrink:0}
+.monitor-right b{font-size:13px}
+.monitor-right span{font-size:11px;color:var(--muted);display:block}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:var(--radius-pill);margin-top:4px}
+.badge .ic{width:12px;height:12px}
+.badge.up{background:#D9F0E3;color:#0F5132} .badge.down{background:#FDE0E0;color:#842029} .badge.unknown{background:#E8EEF1;color:var(--muted)} .badge.no-internet{background:#FFF3CD;color:#664D00} .badge.checking{background:#DCE6FF;color:#1D4ED8}
+.dot-pulse{width:8px;height:8px;border-radius:50%;background:var(--info);animation:pulseDot 1.4s infinite;display:inline-block}
+.segmented{display:flex;background:var(--card);border:var(--border);border-radius:var(--radius-pill);padding:4px;gap:4px}
+.segmented button{flex:1;border:0;background:transparent;padding:9px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:all 220ms var(--ease);display:flex;align-items:center;justify-content:center;gap:6px}
+.segmented button.active{background:var(--primary);color:var(--primary-text);transform:scale(1.02)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.mini-card{background:var(--card);border:var(--border);border-radius:var(--radius-md);padding:14px;transition:transform 180ms var(--ease)}
+.mini-card:active{transform:scale(.98)}
+.mini-card span{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.mini-card b{font-size:22px;display:block;margin-top:8px}
+.mini-card small{font-size:11px;color:var(--muted)}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(16,24,32,.06)}
+.stat-row:last-child{border-bottom:0}
+.stat-row span{font-size:13px;color:var(--muted)}
+.stat-row b{font-size:15px}
+label{font-size:13px;font-weight:600;display:block;margin-top:16px}
+input,select{width:100%;padding:13px 14px;border:0;border-radius:var(--radius-pill);background:var(--card);color:var(--text);font-size:14px;margin-top:6px;outline:none;transition:box-shadow 180ms var(--ease)}
+input:focus,select:focus{box-shadow:0 0 0 2px var(--primary)}
+input.invalid{box-shadow:0 0 0 2px var(--danger);animation:pop 200ms var(--ease)}
+.field-error{color:var(--danger);font-size:12px;margin-top:4px;display:none}
+.field-error.show{display:block;animation:fadeUp 200ms var(--ease)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{border:0;border-radius:var(--radius-pill);padding:14px 16px;font-weight:700;cursor:pointer;font-size:14px;width:100%;background:var(--primary);color:var(--primary-text);display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1;transition:transform 150ms var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn.secondary{background:var(--card);color:var(--text);border:var(--border)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn:disabled{opacity:.5}
+.btn-compact{width:auto;height:38px;padding:0 18px;font-size:13px;font-weight:700;gap:8px;margin:0 auto;flex:none}
+.btn-icon{width:16px;height:16px;flex:none;display:block;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.btn-text{line-height:1;display:block}
+.empty{background:var(--card);border:1px dashed rgba(16,24,32,.18);border-radius:var(--radius-lg);padding:20px 16px;text-align:center;margin-top:12px;animation:fadeUp 300ms var(--ease);display:flex;flex-direction:column;align-items:center}
+.empty h3{margin:0 0 6px;font-size:17px}
+.empty p{color:var(--muted);font-size:13px;margin:0 0 16px;max-width:300px;line-height:1.5}
+.empty .ic{width:44px;height:44px;color:var(--muted);margin-bottom:10px}
+nav{position:fixed;bottom:12px;left:16px;right:16px;background:var(--card);border:var(--border);border-radius:var(--radius-pill);display:flex;padding:6px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+nav button{flex:1;border:0;background:transparent;color:var(--muted);padding:10px 4px;font-size:11px;cursor:pointer;border-radius:var(--radius-pill);transition:all 220ms var(--ease);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button.active{background:var(--primary);color:var(--primary-text);font-weight:800;transform:scale(1.02)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal.show{display:flex;animation:fadeIn 180ms var(--ease)}
+.modal.show .modal-box{animation:slideUpSheet 280ms var(--ease)}
+.modal-box{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:16px 16px 24px;max-height:92vh;overflow:auto}
+.warning-box{background:#FFF3CD;border:1px solid #FFE69C;color:#664D00;padding:10px;border-radius:12px;font-size:12px;display:flex;gap:8px}
+[data-theme="dark"] .warning-box{background:#3A2E00;color:#FFE69C;border-color:#664D00}
+.toast-container{position:fixed;top:12px;right:12px;z-index:200;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;max-width:92vw}
+.toast{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;width:auto;max-width:92vw;padding:12px 14px;border-radius:14px;font-size:13px;font-weight:600;line-height:1.4;color:#fff;box-shadow:0 10px 28px rgba(0,0,0,.22);animation:toastIn 280ms cubic-bezier(.22,1,.36,1);background:#101820;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;will-change:transform,opacity}
+.toast.swiping{transition:none!important;cursor:grabbing}
+.toast.hide{animation:toastOut 220ms ease-in forwards}
+@keyframes toastIn{from{opacity:0;transform:translateX(40px) scale(.96)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(100%)}}
+.toast .toast-icon{width:20px;height:20px;flex:none;display:block;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.toast .toast-body{flex:1;min-width:0}
+.toast .toast-title{font-weight:800;font-size:13px;line-height:1.2}
+.toast .toast-msg{font-weight:500;opacity:.95;margin-top:2px;word-break:break-word}
+.toast .toast-hint{font-size:11px;opacity:.65;margin-top:4px}
+.toast.success{background:#1A7F4A}
+.toast.warning{background:#B45309;color:#fff}
+.toast.error{background:#C81E2B}
+.toast.info{background:#101820}
+[data-theme="dark"] .toast.info{background:#334155}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+<main id="page-dashboard">
+  <div class="app-header">
+    <div class="logo-mark"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 2a10 10 0 0110 10M12 2a10 10 0 00-10 10M12 6a6 6 0 016 6M12 6a6 6 0 00-6 6"/></svg></span></div>
+    <div class="app-header-text">
+      <h1>Pantau</h1>
+      <p><span id="serviceDot" class="service-dot"></span><span id="serviceDotText">Service OFF • Monitoring lokal</span></p>
+    </div>
+    <button class="icon-btn" id="themeToggleBtn" aria-label="Ganti tema" onclick="toggleTheme()"><span class="ic" id="themeIcon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
+  </div>
+  <div id="serviceBanner" class="banner off"><span class="ic sm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></span><span id="serviceBannerText">SERVICE OFF — Monitoring berhenti. Tekan Start untuk mulai.</span></div>
+  <div id="noInternetBanner" class="banner no-internet hidden"><span class="ic sm"><svg viewBox="0 0 24 24"><path d="M2 9l9-6 9 6M5 12l7-5 7 5M8 15l4-3 4 3M12 21v-3"/></svg></span><span>NO INTERNET — HP tidak ada internet. Monitor tidak ditandai DOWN.</span></div>
+  <div class="hero">
+    <div class="hero-top"><span>Uptime • Hari Ini</span><span class="pill-badge" id="heroBadge">Belum ada data</span></div>
+    <div class="hero-big" id="heroBig"><span id="heroUptime">—</span><small id="heroPct" class="hidden">%</small></div>
+    <div class="hero-sub"><span id="heroSub">Tambah monitor untuk mulai memantau.</span></div>
+    <div class="mini-bars" id="miniBars" style="display:none"></div>
+  </div>
+  <div class="section"><div class="grid2">
+    <div class="mini-card"><span>Avg. Response <span class="ic sm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span></span><b id="avgResp">—</b><small id="avgRespSub">dari semua monitor</small></div>
+    <div class="mini-card"><span>Incidents <span class="ic sm"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span></span><b id="incidentCount">0</b><small id="incidentSub">tidak ada insiden aktif</small></div>
+  </div></div>
+  <div class="section">
+    <h2>Today</h2><p class="sub" id="todaySub">0 monitor • Ketuk untuk detail</p>
+    <div id="monitorList"></div>
+    <div id="emptyState" class="empty">
+      <span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M7 8h10M7 12h10"/></svg></span>
+      <h3>Belum ada monitor</h3>
+      <p>Tambah monitor pertama lu untuk mulai memantau server, website, atau IP lokal.</p>
+      <button class="btn btn-compact" onclick="openAddModal()">
+        <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="btn-text">Tambah Monitor Pertama</span>
+      </button>
+    </div>
+  </div>
+</main>
+
+<main id="page-monitors" class="hidden">
+  <div class="page-header"><h1>Monitors</h1><p>Kelola, edit, dan check manual.</p></div>
+  <div class="section"><div id="monitorListFull"></div></div>
+</main>
+
+<main id="page-history" class="hidden">
+  <div class="page-header"><h1>Health Trends</h1><p>Response time & riwayat pemeriksaan.</p></div>
+  <div class="section">
+    <div class="segmented">
+      <button onclick="setHistoryRange('week',this)">Week</button>
+      <button class="active" onclick="setHistoryRange('month',this)">Month</button>
+      <button onclick="setHistoryRange('6months',this)">6 months</button>
+    </div>
+    <div class="hero" style="margin-left:0;margin-right:0">
+      <div class="hero-top"><span>Average response time</span><span class="pill-badge" id="trendBadge">Month</span></div>
+      <div class="hero-big"><span id="trendAvg">—</span><small> ms</small></div>
+      <div class="mini-bars" id="trendBars"></div>
+      <div class="hero-sub" style="display:flex;justify-content:space-between"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
+    </div>
+    <h2>Riwayat Pemeriksaan</h2>
+    <label>Filter Monitor</label>
+    <select id="historyFilter"><option value="0">Semua Monitor</option></select>
+    <div class="form-row">
+      <div><label>Status</label><select id="historyStatus"><option value="ALL">Semua Status</option><option value="UP">UP</option><option value="DOWN">DOWN</option><option value="TIMEOUT">TIMEOUT</option><option value="DNS_ERROR">DNS_ERROR</option><option value="CONNECTION_REFUSED">CONNECTION_REFUSED</option><option value="TLS_ERROR">TLS_ERROR</option><option value="NETWORK_UNAVAILABLE">NETWORK_UNAVAILABLE</option></select></div>
+      <div><label>Error Type</label><select id="historyError"><option value="ALL">Semua Error</option><option value="TIMEOUT">TIMEOUT</option><option value="DNS_ERROR">DNS_ERROR</option><option value="TLS_ERROR">TLS_ERROR</option></select></div>
+    </div>
+    <button class="btn" style="margin-top:10px" onclick="loadHistoryFiltered()">
+      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
+      <span class="btn-text">Terapkan Filter</span>
+    </button>
+    <div id="historyTable" style="margin-top:12px"></div>
+  </div>
+</main>
+
+<main id="page-settings" class="hidden">
+  <div class="page-header"><h1>Settings</h1><p>Konfigurasi Pantau & Telegram.</p></div>
+  <div class="section">
+    <h2>Tampilan</h2>
+    <label>Tema</label><select id="themeSelect" onchange="setTheme(this.value)"><option value="light">Terang</option><option value="dark">Gelap</option></select>
+    <h2>Monitoring</h2>
+    <div class="form-row"><div><label>Interval (detik)</label><input id="defaultInterval" type="number" value="60" min="30"></div><div><label>Timeout (detik)</label><input id="defaultTimeout" type="number" value="10" min="1"></div></div>
+    <label>Retry sebelum DOWN</label><input id="defaultRetry" type="number" value="2" min="1">
+    <label><input type="checkbox" id="allowLocalIp" style="width:auto"> Izinkan IP Lokal / Privat</label>
+    <div class="warning-box" style="margin-top:8px"><span class="ic sm"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span><span>Memantau IP lokal bisa mengekspos perangkat di jaringan lokal lu. Hanya aktifkan kalau lu paham. Fitur scan range IP dilarang.</span></div>
+    <h2>Telegram</h2>
+    <label>Bot Token (tidak pernah ditampilkan kembali)</label><input id="telegramToken" type="password" placeholder="123456:ABC-DEF..." autocomplete="off">
+    <label>Chat ID</label><input id="telegramChatId" type="text" placeholder="-1001234567890">
+    <p id="telegramError" class="field-error">Bot Token dan Chat ID wajib diisi untuk test.</p>
+    <button class="btn secondary" style="margin-top:10px" onclick="testTelegram()"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span class="btn-text">Kirim Test Notification</span></button>
+    <h2>Service</h2>
+    <button class="btn" id="serviceBtn" onclick="toggleService()"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-14 9V3z"/></svg><span class="btn-text" id="serviceBtnText">Start Monitoring</span></button>
+    <p style="color:var(--muted);font-size:12px;margin-top:8px">Batasan Android: Force Stop, HP mati, dan Battery Optimization bisa menghentikan monitoring. Pantau tidak menjanjikan 24/7.</p>
+    <h2>Storage</h2>
+    <div class="mini-card" style="margin-top:8px">
+      <div class="stat-row"><span>Total Monitor</span><b id="statMonitors">—</b></div>
+      <div class="stat-row"><span>Riwayat Tersimpan</span><b id="statHistory">—</b></div>
+      <div class="stat-row"><span>Insiden Terbuka</span><b id="statIncidents" style="color:var(--danger)">—</b></div>
+      <div class="stat-row"><span>Ukuran Database</span><b id="statDbSize">—</b></div>
+      <div class="stat-row"><span>Retensi Riwayat</span><b id="statRetention">30 hari</b></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn secondary" style="flex:1" onclick="refreshStorage()">Refresh</button>
+      <button class="btn secondary" style="flex:1" onclick="cleanupHistory()">Bersihkan Riwayat Lama</button>
+    </div>
+    <button class="btn" style="margin-top:10px" onclick="backupDb()">
+      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      <span class="btn-text">Backup Database</span>
+    </button>
+    <p style="color:var(--muted);font-size:12px;margin-top:8px">Backup disimpan ke Download/Pantau/. Token Telegram tidak ikut ter-backup. Setelah restore di HP lain, input ulang Bot Token.</p>
+    <h2>Incidents</h2>
+    <div id="incidentList"></div>
+    <button class="btn secondary" style="margin-top:8px" onclick="loadIncidents()">Lihat Incidents</button>
+    <h2>Info</h2>
+    <p style="font-size:13px;color:var(--muted)">Versi: <b style="color:var(--text)">1.1.5 (Fase 3 - Storage + Backup)</b><br>Database: <b style="color:var(--text)">v1</b> • Sideload • Local-first</p>
+  </div>
+</main>
+
+<div id="monitorModal" class="modal"><div class="modal-box">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 id="modalTitle" style="margin:0">Tambah Monitor</h2><button class="icon-btn" onclick="closeModal()" aria-label="Tutup"><span class="ic"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></span></button></div>
+  <label>Nama Monitor *</label><input id="fName" placeholder="Contoh: Website Utama"><p id="errName" class="field-error">Nama tidak boleh kosong.</p>
+  <label>Host *</label><input id="fHost" placeholder="example.com atau 192.168.1.10"><p id="errHost" class="field-error">Host tidak valid.</p>
+  <label>Tipe Pemeriksaan</label>
+  <div class="segmented" style="margin-top:6px">
+    <button type="button" data-type="HTTPS" class="active" onclick="selectType('HTTPS',this)">HTTPS</button>
+    <button type="button" data-type="HTTP" onclick="selectType('HTTP',this)">HTTP</button>
+    <button type="button" data-type="TCP" onclick="selectType('TCP',this)">TCP</button>
+  </div>
+  <div class="form-row"><div><label>Port</label><input id="fPort" type="number" placeholder="443"><p id="errPort" class="field-error">Port harus 1 - 65535.</p></div><div><label>Expected Status</label><input id="fExpected" value="200"></div></div>
+  <label>Interval & Timeout</label>
+  <div class="form-row"><div><input id="fInterval" type="number" value="60" min="30"></div><div><input id="fTimeout" type="number" value="10" min="1"></div></div>
+  <label>Retry sebelum DOWN</label><input id="fRetry" type="number" value="2" min="1">
+  <label>Notifikasi Telegram</label>
+  <div class="segmented" style="margin-top:6px">
+    <button type="button" data-telegram="1" class="active" onclick="selectTelegram(1,this)">Aktif</button>
+    <button type="button" data-telegram="0" onclick="selectTelegram(0,this)">Nonaktif</button>
+  </div>
+  <button class="btn" id="saveBtn" style="margin-top:20px" onclick="saveMonitor()">
+    <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+    <span class="btn-text">Save Monitor</span>
+  </button>
+  <button class="btn danger hidden" id="deleteBtn" style="margin-top:8px" onclick="confirmDelete()">Hapus Monitor</button>
+</div></div>
+
+<div id="confirmModal" class="modal"><div class="modal-box">
+  <h2 style="margin:0">Hapus Monitor?</h2><p id="confirmText" style="color:var(--muted)">Riwayat monitor ini juga akan dihapus.</p>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn secondary" onclick="closeConfirm()">Batal</button><button class="btn danger" onclick="doDelete()">Ya, Hapus</button></div>
+</div></div>
+
+<nav>
+  <button class="active" onclick="showPage('dashboard',this)"><span class="ic lg"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 3 3 5-6"/></svg></span>Dashboard</button>
+  <button onclick="showPage('monitors',this)"><span class="ic lg"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M7 10h2M11 10h2M15 10h2"/></svg></span>Monitors</button>
+  <button onclick="showPage('history',this)"><span class="ic lg"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>History</button>
+  <button onclick="showPage('settings',this)"><span class="ic lg"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span>Settings</button>
+</nav>
+
+<script>
+let state = { monitors: [], serviceRunning: false, hasInternet: true, editingId: null, deletingId: null, allowLocalIp: false, selectedType: 'HTTPS', telegramEnabled: 1, historyRange: 'month' };
+function icon(name, cls){
+  const paths = { check: '<path d="M20 6L9 17l-5-5"/>', alert: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>', refresh: '<path d="M21 12a9 9 0 11-2.64-6.36M21 3v6h-6"/>', wifiOff: '<path d="M2 9l9-6 9 6M5 12l7-5 7 5M8 15l4-3 4 3M12 21v-3"/>' };
+  return `<span class="ic ${cls||'sm'}"><svg viewBox="0 0 24 24">${paths[name]||paths.check}</svg></span>`;
+}
+function showToast(msg, type, title){
+  type = type || 'info';
+  const container = document.getElementById('toastContainer');
+  if(!container) return;
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  const icons = {
+    success: '<path d="M20 6L9 17l-5-5"/>',
+    warning: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+    error: '<circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
+  };
+  const defaultTitle = type==='success' ? 'Berhasil' : type==='warning' ? 'Peringatan' : type==='error' ? 'Gagal' : 'Info';
+  el.innerHTML = `
+    <svg class="toast-icon" viewBox="0 0 24 24">${icons[type]||icons.info}</svg>
+    <div class="toast-body">
+      <div class="toast-title">${title || defaultTitle}</div>
+      <div class="toast-msg">${msg}</div>
+      <div class="toast-hint">Geser ke kanan untuk menutup</div>
+    </div>
+  `;
+  let dismissed = false;
+  function dismiss(){
+    if(dismissed) return; dismissed = true;
+    clearTimeout(timer);
+    el.classList.add('hide');
+    setTimeout(()=>el.remove(), 220);
+  }
+  let timer = setTimeout(()=>dismiss(), 3600);
+  let startX = 0, currentX = 0, isDragging = false, startTime = 0;
+  el.addEventListener('pointerdown', (e)=>{
+    isDragging = true; startX = e.clientX; currentX = e.clientX; startTime = Date.now();
+    el.classList.add('swiping');
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    clearTimeout(timer);
+  });
+  el.addEventListener('pointermove', (e)=>{
+    if(!isDragging) return;
+    currentX = e.clientX;
+    const dx = currentX - startX;
+    const clamped = Math.max(0, dx);
+    el.style.transform = `translateX(${clamped}px)`;
+    el.style.opacity = String(Math.max(0.2, 1 - clamped / 220));
+  });
+  function endSwipe(){
+    if(!isDragging) return; isDragging = false;
+    el.classList.remove('swiping');
+    const dx = currentX - startX;
+    const dt = Date.now() - startTime;
+    const velocity = dt > 0 ? dx / dt : 0;
+    if(dx > 80 || velocity > 0.5){
+      el.style.transition = 'transform 180ms ease, opacity 180ms ease';
+      el.style.transform = 'translateX(110%)';
+      el.style.opacity = '0';
+      setTimeout(()=>{ el.remove(); }, 180);
+      dismissed = true;
+    } else {
+      el.style.transition = 'transform 200ms cubic-bezier(.22,1,.36,1), opacity 200ms';
+      el.style.transform = 'translateX(0)';
+      el.style.opacity = '1';
+      setTimeout(()=>{ el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; }, 200);
+      timer = setTimeout(()=>dismiss(), 3600);
+    }
+  }
+  el.addEventListener('pointerup', endSwipe);
+  el.addEventListener('pointercancel', endSwipe);
+  container.appendChild(el);
+  while(container.children.length > 3){ container.firstChild.remove(); }
+}
+function showPage(name, btn){
+  ['dashboard','monitors','history','settings'].forEach(p=>{
+    const el=document.getElementById('page-'+p);
+    const isTarget = p===name;
+    el.classList.toggle('hidden', !isTarget);
+    if(isTarget){ el.classList.remove('switching'); void el.offsetWidth; el.classList.add('switching'); }
+  });
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active');
+}
+function setTheme(v){ document.documentElement.setAttribute('data-theme', v); try{ localStorage.setItem('pantau_theme', v); }catch(e){} updateThemeIcon(); }
+function toggleTheme(){ const cur = document.documentElement.getAttribute('data-theme')==='dark' ? 'light':'dark'; setTheme(cur); const sel=document.getElementById('themeSelect'); if(sel) sel.value=cur; }
+function updateThemeIcon(){
+  const isDark = document.documentElement.getAttribute('data-theme')==='dark';
+  const el=document.getElementById('themeIcon');
+  if(!el) return;
+  el.innerHTML = isDark
+    ? '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>'
+    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+}
+try{ const s=localStorage.getItem('pantau_theme'); if(s){ document.documentElement.setAttribute('data-theme', s); document.getElementById('themeSelect').value=s; } updateThemeIcon(); }catch(e){}
+function setHistoryRange(r, btn){ state.historyRange=r; document.querySelectorAll('#page-history .segmented button').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); document.getElementById('trendBadge').textContent = r==='week'?'Week':r==='month'?'Month':'6 months'; }
+function selectType(t, btn){ state.selectedType=t; document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); }
+function selectTelegram(v, btn){ state.telegramEnabled=v; document.querySelectorAll('#monitorModal .segmented button[data-telegram]').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); }
+function isPrivateIp(host){ if(host==='127.0.0.1'||host==='localhost') return true; const m=host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/); if(!m) return false; const a=parseInt(m[1],10), b=parseInt(m[2],10); if(a===10) return true; if(a===172&&b>=16&&b<=31) return true; if(a===192&&b===168) return true; return false; }
+function isValidHost(h){ if(!h) return false; if(/^(\d{1,3}\.){3}\d{1,3}$/.test(h)){ return h.split('.').every(n=>{ const v=parseInt(n,10); return v>=0&&v<=255; }); } return /^[a-zA-Z0-9][a-zA-Z0-9.-]{1,253}$/.test(h) && h.includes('.') && !h.startsWith('-') && !h.endsWith('-'); }
+function showFieldError(id, show){ document.getElementById(id).classList.toggle('show', show); }
+function validateMonitorForm(){
+  let ok=true;
+  const name=document.getElementById('fName').value.trim();
+  const host=document.getElementById('fHost').value.trim();
+  const portVal=document.getElementById('fPort').value.trim();
+  if(!name){ showFieldError('errName', true); ok=false; } else showFieldError('errName', false);
+  if(!isValidHost(host)){ document.getElementById('errHost').textContent='Host tidak valid. Contoh: example.com atau 192.168.1.10'; showFieldError('errHost', true); ok=false; }
+  else if(isPrivateIp(host) && !state.allowLocalIp){ document.getElementById('errHost').textContent='IP lokal diblokir. Aktifkan "Izinkan IP Lokal" di Settings.'; showFieldError('errHost', true); ok=false; }
+  else showFieldError('errHost', false);
+  if(portVal!==''){ const p=parseInt(portVal,10); if(isNaN(p)||p<1||p>65535){ showFieldError('errPort', true); ok=false; } else showFieldError('errPort', false); } else showFieldError('errPort', false);
+  return ok;
+}
+function statusBadge(s){
+  if(s==='UP') return '<span class="badge up">'+icon('check')+' UP</span>';
+  if(s==='DOWN') return '<span class="badge down">'+icon('alert')+' DOWN</span>';
+  if(s==='CHECKING') return '<span class="badge checking"><span class="dot-pulse"></span> CHECKING</span>';
+  if(s==='NO_INTERNET') return '<span class="badge no-internet">'+icon('wifiOff')+' NO INTERNET</span>';
+  if(s==='SERVICE_OFF') return '<span class="badge unknown">SERVICE OFF</span>';
+  return '<span class="badge unknown">UNKNOWN</span>';
+}
+function iconFor(m){
+  if(m.current_status==='UP') return '<span class="ic"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg></span>';
+  if(m.current_status==='DOWN') return '<span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></span>';
+  if(m.current_status==='CHECKING') return '<span class="ic"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg></span>';
+  return '<span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/></svg></span>';
+}
+function dotClass(s){ if(s==='UP') return 'up'; if(s==='DOWN') return 'down'; if(s==='CHECKING') return 'checking'; if(s==='NO_INTERNET') return 'no-internet'; return 'unknown'; }
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function renderMonitors(){
+  const list=document.getElementById('monitorList');
+  const listFull=document.getElementById('monitorListFull');
+  const empty=document.getElementById('emptyState');
+  const total=state.monitors.length;
+  const up=state.monitors.filter(m=>m.current_status==='UP').length;
+  const down=state.monitors.filter(m=>m.current_status==='DOWN').length;
+  const uptime = total>0 ? Math.round((up/total)*100) : null;
+  document.getElementById('heroUptime').textContent = uptime==null ? '—' : uptime;
+  document.getElementById('heroPct').classList.toggle('hidden', uptime==null);
+  document.getElementById('heroBig').classList.toggle('empty', uptime==null);
+  document.getElementById('heroBadge').textContent = total===0 ? 'Belum ada data' : down>0 ? down+' DOWN' : 'Semua UP';
+  document.getElementById('heroSub').textContent = total===0 ? 'Tambah monitor untuk mulai memantau.' : `${up} UP • ${down} DOWN • ${total} total`;
+  document.getElementById('todaySub').textContent = `${total} monitor • Ketuk untuk detail`;
+  const withResp = state.monitors.filter(m=>m.response_time_ms!=null);
+  const avg = withResp.length ? Math.round(withResp.reduce((s,m)=>s+m.response_time_ms,0)/withResp.length) : null;
+  document.getElementById('avgResp').textContent = avg==null ? '—' : avg+' ms';
+  document.getElementById('avgRespSub').textContent = withResp.length ? `dari ${withResp.length} monitor` : 'belum ada data';
+  document.getElementById('incidentCount').textContent = down;
+  document.getElementById('incidentSub').textContent = down===0 ? 'tidak ada insiden aktif' : 'perlu perhatian';
+  document.getElementById('trendAvg').textContent = avg==null ? '—' : avg;
+  const barsEl=document.getElementById('miniBars');
+  const trendEl=document.getElementById('trendBars');
+  if(total===0){ barsEl.style.display='none'; }
+  else{
+    barsEl.style.display='flex';
+    const bars = state.monitors.slice(0,14).map(m=>`<i class="${dotClass(m.current_status||'UNKNOWN')}" style="height:${m.response_time_ms? Math.min(100, 20 + m.response_time_ms/10):30}%"></i>`).join('');
+    barsEl.innerHTML = bars; trendEl.innerHTML = bars;
+  }
+  empty.style.display = total===0 ? 'flex' : 'none';
+  const html = state.monitors.map(m=>`
+    <div class="monitor" onclick="openDetail(${m.id})">
+      <div class="monitor-icon ${dotClass(m.current_status||'UNKNOWN')}">${iconFor(m)}</div>
+      <div class="monitor-info"><b>${escapeHtml(m.name)}</b><span>${escapeHtml(m.host)} • ${escapeHtml(m.type)}${m.port? ':'+m.port:''}</span></div>
+      <div class="monitor-right"><b>${m.response_time_ms!=null? m.response_time_ms+' ms':'—'}</b><span>${m.last_checked_at? 'Terakhir: '+escapeHtml(m.last_checked_at):'Belum diperiksa'}</span>${statusBadge(m.current_status||'UNKNOWN')}</div>
+    </div>`).join('');
+  list.innerHTML = html; listFull.innerHTML = html || '<p style="color:var(--muted)">Belum ada monitor.</p>';
+  const sel=document.getElementById('historyFilter');
+  const curVal = sel.value;
+  sel.innerHTML='<option value="0">Semua Monitor</option>'+state.monitors.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+  if(curVal) sel.value = curVal;
+}
+function openAddModal(){ state.editingId=null; state.selectedType='HTTPS'; document.getElementById('modalTitle').textContent='Tambah Monitor'; document.getElementById('fName').value=''; document.getElementById('fHost').value=''; document.getElementById('fPort').value=''; document.getElementById('fInterval').value='60'; document.getElementById('fTimeout').value='10'; document.getElementById('fRetry').value='2'; document.getElementById('deleteBtn').classList.add('hidden'); document.getElementById('monitorModal').classList.add('show'); }
+function openDetail(id){ const m=state.monitors.find(x=>x.id===id); if(!m) return; state.editingId=id; state.selectedType=m.type; document.getElementById('modalTitle').textContent='Detail / Edit Monitor'; document.getElementById('fName').value=m.name; document.getElementById('fHost').value=m.host; document.getElementById('fPort').value=m.port||''; document.getElementById('fInterval').value=m.interval_seconds; document.getElementById('fTimeout').value=m.timeout_seconds; document.getElementById('fRetry').value=m.retry_count; document.getElementById('deleteBtn').classList.remove('hidden'); document.getElementById('monitorModal').classList.add('show'); }
+function closeModal(){ document.getElementById('monitorModal').classList.remove('show'); }
+function confirmDelete(){ state.deletingId=state.editingId; document.getElementById('confirmText').textContent='Monitor ini dan seluruh riwayatnya akan dihapus. Tindakan ini tidak bisa dibatalkan.'; document.getElementById('confirmModal').classList.add('show'); }
+function closeConfirm(){ document.getElementById('confirmModal').classList.remove('show'); }
+function callBridge(name, payload){ if(window.PantauBridge && typeof window.PantauBridge[name]==='function'){ try{ return window.PantauBridge[name](payload||''); }catch(e){ showToast('Gagal menghubungi native: '+name, 'error'); } } else { showToast('Bridge belum tersedia, buka via APK.', 'info', 'Mode Preview'); } }
+function loadMonitors(){ callBridge('getMonitors'); }
+function saveMonitor(){
+  if(!validateMonitorForm()){ showToast('Perbaiki form yang berwarna merah dulu.', 'warning', 'Form Belum Valid'); return; }
+  const btn=document.getElementById('saveBtn'); btn.disabled=true; btn.innerHTML = '<svg class="btn-icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg><span class="btn-text">Menyimpan...</span>';
+  const payload = JSON.stringify({ id: state.editingId, name: document.getElementById('fName').value.trim(), host: document.getElementById('fHost').value.trim(), type: state.selectedType, port: document.getElementById('fPort').value.trim()==='' ? null : parseInt(document.getElementById('fPort').value,10), interval_seconds: parseInt(document.getElementById('fInterval').value,10), timeout_seconds: parseInt(document.getElementById('fTimeout').value,10), retry_count: parseInt(document.getElementById('fRetry').value,10), expected_http_status: document.getElementById('fExpected').value.trim()||'200', telegram_enabled: state.telegramEnabled });
+  if(state.editingId) callBridge('updateMonitor', payload); else callBridge('addMonitor', payload);
+  setTimeout(()=>{ btn.disabled=false; btn.innerHTML = '<svg class="btn-icon" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><span class="btn-text">Save Monitor</span>'; closeModal(); loadMonitors(); showToast('Monitor berhasil disimpan.', 'success'); }, 400);
+}
+function doDelete(){ if(state.deletingId==null) return; callBridge('deleteMonitor', String(state.deletingId)); closeConfirm(); closeModal(); setTimeout(loadMonitors, 400); showToast('Monitor berhasil dihapus.', 'success'); }
+function toggleService(){ callBridge(state.serviceRunning ? 'stopService' : 'startService'); }
+function testTelegram(){
+  const token=document.getElementById('telegramToken').value.trim();
+  const chatId=document.getElementById('telegramChatId').value.trim();
+  if(!token || !chatId){ document.getElementById('telegramError').classList.add('show'); showToast('Isi Bot Token dan Chat ID dulu.', 'warning', 'Telegram Belum Lengkap'); return; }
+  document.getElementById('telegramError').classList.remove('show');
+  callBridge('saveTelegramConfig', JSON.stringify({bot_token: token, chat_id: chatId}));
+  setTimeout(()=>{ callBridge('testTelegram'); showToast('Test notification dikirim, cek Telegram lu.', 'success', 'Telegram Terkirim'); document.getElementById('telegramToken').value=''; }, 300);
+}
+function onMonitorsLoaded(json){ try{ state.monitors = JSON.parse(json)||[]; renderMonitors(); callBridge('getStorageStats'); }catch(e){} }
+function onServiceStatus(running){
+  state.serviceRunning = !!running;
+  document.getElementById('serviceBtnText').textContent = running ? 'Stop Monitoring' : 'Start Monitoring';
+  document.getElementById('serviceBannerText').textContent = running ? 'SERVICE RUNNING — Monitoring aktif.' : 'SERVICE OFF — Monitoring berhenti. Tekan Start untuk mulai.';
+  const dot=document.getElementById('serviceDot'); if(dot) dot.classList.toggle('running', !!running);
+  const dotText=document.getElementById('serviceDotText'); if(dotText) dotText.textContent = running ? 'Service RUNNING • Monitoring lokal' : 'Service OFF • Monitoring lokal';
+}
+function onNetworkStatus(hasInternet){ state.hasInternet = !!hasInternet; document.getElementById('noInternetBanner').classList.toggle('hidden', hasInternet); }
+function onHistoryLoaded(json){ try{ const rows=JSON.parse(json||'[]'); if(rows.length===0){ document.getElementById('historyTable').innerHTML='<p style="color:var(--muted)">Belum ada riwayat.</p>'; return; } document.getElementById('historyTable').innerHTML = rows.map(r=>`<div class="monitor" style="cursor:default"><div class="monitor-icon ${dotClass(r.status)}">${iconFor({current_status:r.status})}</div><div class="monitor-info"><b>${escapeHtml(r.checked_at)}</b><span>${escapeHtml(r.error_type||'OK')}</span></div><div class="monitor-right"><b>${r.response_time_ms!=null? r.response_time_ms+' ms':'—'}</b>${statusBadge(r.status)}</div></div>`).join(''); }catch(e){} }
+function onAllowLocalIpChanged(v){ state.allowLocalIp = !!v; document.getElementById('allowLocalIp').checked = state.allowLocalIp; }
+function refreshStorage(){ callBridge('getStorageStats'); showToast('Memuat info storage...', 'info'); }
+function cleanupHistory(){ callBridge('cleanupHistory'); }
+function backupDb(){ callBridge('backupDatabase'); }
+function loadIncidents(){ callBridge('getIncidents'); }
+function loadHistoryFiltered(){
+  const payload = JSON.stringify({
+    monitor_id: parseInt(document.getElementById('historyFilter').value||'0', 10),
+    status: document.getElementById('historyStatus').value,
+    error_type: document.getElementById('historyError').value,
+    limit: 100
+  });
+  callBridge('getHistoryFiltered', payload);
+}
+function onStorageStats(json){
+  try{
+    const s = JSON.parse(json||'{}');
+    document.getElementById('statMonitors').textContent = s.total_monitors ?? '—';
+    document.getElementById('statHistory').textContent = s.total_history ?? '—';
+    document.getElementById('statIncidents').textContent = s.open_incidents ?? '—';
+    const bytes = s.db_size_bytes || 0;
+    document.getElementById('statDbSize').textContent = bytes < 1024 ? bytes+' B' : bytes < 1048576 ? (bytes/1024).toFixed(1)+' KB' : (bytes/1048576).toFixed(2)+' MB';
+    document.getElementById('statRetention').textContent = (s.retention_days||30)+' hari';
+  }catch(e){}
+}
+function onIncidentsLoaded(json){
+  try{
+    const rows = JSON.parse(json||'[]');
+    const el = document.getElementById('incidentList');
+    if(rows.length===0){ el.innerHTML = '<p style="color:var(--muted)">Tidak ada incident.</p>'; return; }
+    el.innerHTML = rows.map(r=>`
+      <div class="monitor" style="cursor:default">
+        <div class="monitor-icon ${r.status==='OPEN'?'down':'up'}">${iconFor({current_status: r.status==='OPEN'?'DOWN':'UP'})}</div>
+        <div class="monitor-info"><b>${escapeHtml(r.monitor_name)}</b><span>${escapeHtml(r.host)} • ${escapeHtml(r.reason||'')}</span></div>
+        <div class="monitor-right"><b>${r.status}</b><span>Mulai: ${escapeHtml(r.started_at)}</span>${r.resolved_at ? `<span>Selesai: ${escapeHtml(r.resolved_at)}</span>` : ''}</div>
+      </div>`).join('');
+  }catch(e){}
+}
+document.getElementById('allowLocalIp').addEventListener('change', e=>{ state.allowLocalIp=e.target.checked; callBridge('setAllowLocalIp', e.target.checked ? '1':'0'); });
+document.addEventListener('DOMContentLoaded', ()=>{ renderMonitors(); loadMonitors(); });
+</script>
+</body>
+</html>
