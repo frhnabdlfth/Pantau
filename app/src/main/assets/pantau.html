@@ -820,19 +820,36 @@ function renderMonitors(){
     if(m.type==='TCP' && m.port) portLabel = ':'+m.port;
     else if(m.type==='HTTPS' && m.port && m.port!==443) portLabel = ':'+m.port;
     else if(m.type==='HTTP' && m.port && m.port!==80) portLabel = ':'+m.port;
-    return `
-    <div class="monitor" onclick="openDetail(${m.id})">
-      <div class="monitor-icon ${dotClass(m.current_status||'UNKNOWN')}">${iconFor(m)}</div>
-      <div class="monitor-right">
-  <b>${fmtResp(m.response_time_ms)}</b>
-  <span class="monitor-time">
-    ${m.last_checked_at
-      ? 'Terakhir: '+escapeHtml(m.last_checked_at)
-      : 'Belum diperiksa'}
-  </span>
-  ${statusBadge(m.current_status||'UNKNOWN')}
-</div>
-    </div>`;
+    
+return `
+<div class="monitor" onclick="openDetail(${m.id})">
+
+  <div class="monitor-icon ${dotClass(m.current_status||'UNKNOWN')}">
+    ${iconFor(m)}
+  </div>
+
+  <div class="monitor-info">
+    <b>${escapeHtml(m.name || 'Monitor #' + m.id)}</b>
+    <span>
+      ${escapeHtml(m.host || '-')}
+      ${escapeHtml(portLabel)}
+      · ${escapeHtml(m.type || 'UNKNOWN')}
+    </span>
+  </div>
+
+  <div class="monitor-right">
+    <b>${fmtResp(m.response_time_ms)}</b>
+
+    <span class="monitor-time">
+      ${m.last_checked_at
+        ? 'Terakhir: ' + escapeHtml(m.last_checked_at)
+        : 'Belum diperiksa'}
+    </span>
+
+    ${statusBadge(m.current_status || 'UNKNOWN')}
+  </div>
+
+</div>`;
   }).join('');
   list.innerHTML = html;
 
