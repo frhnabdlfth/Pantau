@@ -97,7 +97,7 @@ Storage Stats, Cleanup, Backup DB, Incidents.
 - Port disembunyikan untuk HTTPS/HTTP, hanya TCP
 - Polling 5 detik fix CHECKING stuck
 
-### Fase 4 - Telegram Notifikasi Real + Auto-Recovery [BELUM MULAI]
+### Fase 4 - Telegram Notifikasi Real + Auto-Recovery [KODE SELESAI, BELUM DITES DI HP]
 - Retry + Incident auto-resolve kalo udah UP lagi
 - Notifikasi DOWN / UP kembali via Telegram, anti-spam (jangan kirim tiap check)
 - Cek Token + Chat ID valid sebelum Start
@@ -136,7 +136,7 @@ Catatan perilaku:
 - Expected Status mendukung kode tunggal (misalnya `200`), beberapa kode dipisahkan koma (misalnya `200,204`), dan kelas status (misalnya `2xx`).
 - `retry_count` berarti jumlah percobaan ulang setelah percobaan pertama.
 - `NO_INTERNET` dicatat sebagai status tersendiri dan tidak membuat incident DOWN.
-- Telegram belum dikirim oleh engine ini. Outbox/incident tetap disiapkan untuk fase notifikasi berikutnya.
+- Telegram dikirim dari outbox oleh `TelegramManager` (lihat IMPLEMENTATION_NOTES.md, Fase 4).
 - `usesCleartextTraffic=true` diperlukan agar pemeriksaan HTTP plain-text dapat berfungsi. Gunakan HTTPS bila layanan mendukungnya.
 - Monitoring berjalan selama Foreground Service aktif; Force Stop, perangkat mati, pembatasan OEM/baterai, dan batasan sistem Android tetap berlaku.
 

@@ -47,6 +47,9 @@ public final class MonitorEngine {
 
     private volatile boolean running = false;
 
+    // Hanya diakses dari thread ticker.
+    private int flushTick = 0;
+
     public MonitorEngine(Context context) {
         this.context = context.getApplicationContext();
         this.db = new DatabaseHelper(this.context);
@@ -107,6 +110,11 @@ public final class MonitorEngine {
 
     private void scheduleDueMonitors() {
         if (!running) return;
+
+        // Tiap ~15 detik coba kirim ulang pesan yang tertunda / gagal.
+        if (++flushTick % 15 == 0) {
+            flushOutboxAsync();
+        }
 
         try {
             JSONArray monitors = db.getEnabledMonitors();
@@ -278,31 +286,79 @@ public final class MonitorEngine {
 
             db.incrementFailures(id);
 
+            boolean notify =
+                monitor.optInt("telegram_enabled", 1) == 1;
+
             String msg =
-                "Pantau: "
-                + monitor.optString("name")
-                + " DOWN ("
-                + monitor.optString("host")
-                + "). "
-                + last.message;
+                "🔴 DOWN: " + monitor.optString("name") + "\n"
+                + "Host: " + monitor.optString("host") + "\n"
+                + "Penyebab: " + last.errorType + " - " + last.message + "\n"
+                + "Waktu: " + timeNow();
 
             db.openIncident(
                 id,
                 last.errorType + ": " + last.message,
-                monitor.optInt("telegram_enabled", 1) == 1
-                    ? msg
-                    : null
+                notify ? msg : null
             );
 
+            // Antrean DOWN hanya dibuat sekali per incident (anti-spam),
+            // jadi aman langsung di-flush tiap kali DOWN terdeteksi.
+            if (notify) flushOutboxAsync();
         }
 
         // ===== UP =====
 
         else if ("UP".equals(last.status)) {
 
-            db.closeIncident(id, null);
+            boolean notify =
+                monitor.optInt("telegram_enabled", 1) == 1;
+
+            String msg =
+                "🟢 PULIH: " + monitor.optString("name") + "\n"
+                + "Host: " + monitor.optString("host") + "\n"
+                + "Status: UP kembali"
+                + (last.responseMs != null
+                    ? " (" + last.responseMs + " ms)"
+                    : "") + "\n"
+                + "Waktu: " + timeNow();
+
+            // Pesan RECOVERY hanya dibuat kalau sebelumnya ada incident OPEN.
+            db.closeIncident(id, notify ? msg : null);
 
             db.resetFailures(id);
+
+            // Flush langsung hanya kalau monitor ini baru pulih dari DOWN.
+            // Selain itu cukup flush periodik di scheduler.
+            boolean wasDown =
+                monitor.optInt("consecutive_failures", 0) > 0
+                || "DOWN".equals(monitor.optString("current_status"));
+
+            if (notify && wasDown) flushOutboxAsync();
+        }
+    }
+
+    private static String timeNow() {
+        return new java.text.SimpleDateFormat(
+            "yyyy-MM-dd HH:mm:ss",
+            Locale.US
+        ).format(new java.util.Date());
+    }
+
+    // ===== KIRIM OUTBOX TELEGRAM =====
+
+    private void flushOutboxAsync() {
+        if (!running) return;
+
+        try {
+            workers.execute(() -> {
+                // Tanpa internet pesan dibiarkan PENDING, tidak dihitung retry.
+                if (hasValidatedInternet()) {
+                    TelegramManager.flushOutbox(context, db);
+                }
+            });
+
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // Engine sedang berhenti.
         }
     }
 
