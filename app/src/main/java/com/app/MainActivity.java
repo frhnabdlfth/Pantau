@@ -5,9 +5,11 @@ import android.os.Bundle;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+
 import androidx.appcompat.app.AppCompatActivity;
 
 public class MainActivity extends AppCompatActivity {
+
     private WebView webView;
     private WebBridge bridge;
 
@@ -20,7 +22,8 @@ public class MainActivity extends AppCompatActivity {
         setContentView(webView);
 
         WebSettings s = webView.getSettings();
-        // SECURITY PRD v1.1: JS hanya untuk konten lokal. Jangan load URL eksternal di WebView ini.
+
+        // JavaScript hanya digunakan untuk konten lokal.
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
@@ -32,14 +35,19 @@ public class MainActivity extends AppCompatActivity {
         s.setMediaPlaybackRequiresUserGesture(true);
 
         bridge = new WebBridge(this, webView);
+
         webView.addJavascriptInterface(bridge, "PantauBridge");
         webView.addJavascriptInterface(bridge, "Android");
         webView.addJavascriptInterface(bridge, "Native");
 
         webView.setWebViewClient(new WebViewClient() {
+
             @Override
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                // Tolak navigasi keluar dari asset lokal. Link eksternal harus dibuka via browser luar (Fase 2).
+            public boolean shouldOverrideUrlLoading(
+                    WebView view,
+                    String url
+            ) {
+                // Navigasi ditangani oleh WebView.
                 return false;
             }
         });
@@ -49,12 +57,15 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+
         if (webView != null) {
             webView.removeJavascriptInterface("PantauBridge");
             webView.removeJavascriptInterface("Android");
             webView.removeJavascriptInterface("Native");
+
             webView.destroy();
         }
+
         super.onDestroy();
     }
 }

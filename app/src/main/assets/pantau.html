@@ -151,7 +151,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
       <h1>Pantau</h1>
       <p><span id="serviceDot" class="service-dot"></span><span id="serviceDotText">Service OFF • Monitoring lokal</span></p>
     </div>
-    <button class="icon-btn" id="themeToggleBtn" aria-label="Ganti tema" onclick="toggleTheme()"><span class="ic" id="themeIcon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
+    <button class="icon-btn" id="themeToggleBtn" aria-label="Ganti tema" onclick="toggleTheme()"><span class="ic" id="themeIcon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l1.41-1.41"/></svg></span></button>
   </div>
   <div id="serviceBanner" class="banner off"><span class="ic sm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></span><span id="serviceBannerText">SERVICE OFF — Monitoring berhenti. Tekan Start untuk mulai.</span></div>
   <div id="noInternetBanner" class="banner no-internet hidden"><span class="ic sm"><svg viewBox="0 0 24 24"><path d="M2 9l9-6 9 6M5 12l7-5 7 5M8 15l4-3 4 3M12 21v-3"/></svg></span><span>NO INTERNET — HP tidak ada internet. Monitor tidak ditandai DOWN.</span></div>
@@ -213,25 +213,48 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     <div id="historyTable" style="margin-top:12px"></div>
   </div>
 </main>
-
 <main id="page-settings" class="hidden">
   <div class="page-header"><h1>Settings</h1><p>Konfigurasi Pantau & Telegram.</p></div>
   <div class="section">
     <h2>Tampilan</h2>
-    <label>Tema</label><select id="themeSelect" onchange="setTheme(this.value)"><option value="light">Terang</option><option value="dark">Gelap</option></select>
+    <label>Tema</label>
+    <select id="themeSelect" onchange="setTheme(this.value)">
+      <option value="light">Terang</option>
+      <option value="dark">Gelap</option>
+    </select>
+
     <h2>Monitoring</h2>
-    <div class="form-row"><div><label>Interval (detik)</label><input id="defaultInterval" type="number" value="60" min="30"></div><div><label>Timeout (detik)</label><input id="defaultTimeout" type="number" value="10" min="1"></div></div>
-    <label>Retry sebelum DOWN</label><input id="defaultRetry" type="number" value="2" min="1">
+    <div class="form-row">
+      <div><label>Interval (detik)</label><input id="defaultInterval" type="number" value="60" min="30"></div>
+      <div><label>Timeout (detik)</label><input id="defaultTimeout" type="number" value="10" min="1"></div>
+    </div>
+    <label>Retry sebelum DOWN</label>
+    <input id="defaultRetry" type="number" value="2" min="1">
     <label><input type="checkbox" id="allowLocalIp" style="width:auto"> Izinkan IP Lokal / Privat</label>
-    <div class="warning-box" style="margin-top:8px"><span class="ic sm"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span><span>Memantau IP lokal bisa mengekspos perangkat di jaringan lokal lu. Hanya aktifkan kalau lu paham. Fitur scan range IP dilarang.</span></div>
+
+    <div class="warning-box" style="margin-top:8px">
+      <span class="ic sm"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span>
+      <span>Memantau IP lokal bisa mengekspos perangkat di jaringan lokal lu. Hanya aktifkan kalau lu paham. Fitur scan range IP dilarang.</span>
+    </div>
+
     <h2>Telegram</h2>
-    <label>Bot Token (tidak pernah ditampilkan kembali)</label><input id="telegramToken" type="password" placeholder="123456:ABC-DEF..." autocomplete="off">
-    <label>Chat ID</label><input id="telegramChatId" type="text" placeholder="-1001234567890">
+    <label>Bot Token (tidak pernah ditampilkan kembali)</label>
+    <input id="telegramToken" type="password" placeholder="123456:ABC-DEF..." autocomplete="off">
+    <label>Chat ID</label>
+    <input id="telegramChatId" type="text" placeholder="-1001234567890">
     <p id="telegramError" class="field-error">Bot Token dan Chat ID wajib diisi untuk test.</p>
-    <button class="btn secondary" style="margin-top:10px" onclick="testTelegram()"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span class="btn-text">Kirim Test Notification</span></button>
+    <button class="btn secondary" style="margin-top:10px" onclick="testTelegram()">
+      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+      <span class="btn-text">Kirim Test Notification</span>
+    </button>
+
     <h2>Service</h2>
-    <button class="btn" id="serviceBtn" onclick="toggleService()"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-14 9V3z"/></svg><span class="btn-text" id="serviceBtnText">Start Monitoring</span></button>
+    <button class="btn" id="serviceBtn" onclick="toggleService()">
+      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-14 9V3z"/></svg>
+      <span class="btn-text" id="serviceBtnText">Start Monitoring</span>
+    </button>
     <p style="color:var(--muted);font-size:12px;margin-top:8px">Batasan Android: Force Stop, HP mati, dan Battery Optimization bisa menghentikan monitoring. Pantau tidak menjanjikan 24/7.</p>
+
     <h2>Storage</h2>
     <div class="mini-card" style="margin-top:8px">
       <div class="stat-row"><span>Total Monitor</span><b id="statMonitors">—</b></div>
@@ -240,6 +263,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
       <div class="stat-row"><span>Ukuran Database</span><b id="statDbSize">—</b></div>
       <div class="stat-row"><span>Retensi Riwayat</span><b id="statRetention">30 hari</b></div>
     </div>
+
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="btn secondary" style="flex:1" onclick="refreshStorage()">Refresh</button>
       <button class="btn secondary" style="flex:1" onclick="cleanupHistory()">Bersihkan Riwayat Lama</button>
@@ -249,75 +273,161 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
       <span class="btn-text">Backup Database</span>
     </button>
     <p style="color:var(--muted);font-size:12px;margin-top:8px">Backup disimpan ke Download/Pantau/. Token Telegram tidak ikut ter-backup. Setelah restore di HP lain, input ulang Bot Token.</p>
+
     <h2>Incidents</h2>
     <div id="incidentList"></div>
     <button class="btn secondary" style="margin-top:8px" onclick="loadIncidents()">Lihat Incidents</button>
+
     <h2>Info</h2>
     <p style="font-size:13px;color:var(--muted)">Versi: <b style="color:var(--text)">1.1.5 (Fase 3 - Storage + Backup)</b><br>Database: <b style="color:var(--text)">v1</b> • Sideload • Local-first</p>
   </div>
 </main>
 
-<div id="monitorModal" class="modal"><div class="modal-box">
-  <div style="display:flex;justify-content:space-between;align-items:center"><h2 id="modalTitle" style="margin:0">Tambah Monitor</h2><button class="icon-btn" onclick="closeModal()" aria-label="Tutup"><span class="ic"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></span></button></div>
-  <label>Nama Monitor *</label><input id="fName" placeholder="Contoh: Website Utama"><p id="errName" class="field-error">Nama tidak boleh kosong.</p>
-  <label>Host *</label><input id="fHost" placeholder="example.com atau 192.168.1.10"><p id="errHost" class="field-error">Host tidak valid.</p>
-  <label>Tipe Pemeriksaan</label>
-  <div class="segmented" style="margin-top:6px">
-    <button type="button" data-type="HTTPS" class="active" onclick="selectType('HTTPS',this)">HTTPS</button>
-    <button type="button" data-type="HTTP" onclick="selectType('HTTP',this)">HTTP</button>
-    <button type="button" data-type="TCP" onclick="selectType('TCP',this)">TCP</button>
-  </div>
-  <!-- Port hanya untuk TCP, disembunyikan untuk HTTPS/HTTP -->
-  <div class="form-row" id="portRow" style="display:none"><div><label>Port *</label><input id="fPort" type="number" placeholder="Wajib isi, cth: 8080"><p id="errPort" class="field-error">Port harus 1 - 65535. Untuk TCP wajib diisi.</p></div><div><label>Expected Status</label><input id="fExpected" value="200"></div></div>
-  <div id="expectedRow" style="display:none"><label>Expected Status</label><input id="fExpected2" value="200"></div>
-  <label>Interval & Timeout</label>
-  <div class="form-row"><div><input id="fInterval" type="number" value="60" min="30"></div><div><input id="fTimeout" type="number" value="10" min="1"></div></div>
-  <label>Retry sebelum DOWN</label><input id="fRetry" type="number" value="2" min="1">
-  <label>Notifikasi Telegram</label>
-  <div class="segmented" style="margin-top:6px">
-    <button type="button" data-telegram="1" class="active" onclick="selectTelegram(1,this)">Aktif</button>
-    <button type="button" data-telegram="0" onclick="selectTelegram(0,this)">Nonaktif</button>
-  </div>
-  <button class="btn" id="saveBtn" style="margin-top:20px" onclick="saveMonitor()">
-    <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
-    <span class="btn-text">Save Monitor</span>
-  </button>
-  <button class="btn danger hidden" id="deleteBtn" style="margin-top:8px" onclick="confirmDelete()">Hapus Monitor</button>
-</div></div>
+<div id="monitorModal" class="modal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 id="modalTitle" style="margin:0">Tambah Monitor</h2>
+      <button class="icon-btn" onclick="closeModal()" aria-label="Tutup">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></span>
+      </button>
+    </div>
 
-<div id="confirmModal" class="modal"><div class="modal-box">
-  <h2 style="margin:0">Hapus Monitor?</h2><p id="confirmText" style="color:var(--muted)">Riwayat monitor ini juga akan dihapus.</p>
-  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn secondary" onclick="closeConfirm()">Batal</button><button class="btn danger" onclick="doDelete()">Ya, Hapus</button></div>
-</div></div>
+    <label>Nama Monitor *</label>
+    <input id="fName" placeholder="Contoh: Website Utama">
+    <p id="errName" class="field-error">Nama tidak boleh kosong.</p>
+
+    <label>Host *</label>
+    <input id="fHost" placeholder="example.com atau 192.168.1.10">
+    <p id="errHost" class="field-error">Host tidak valid.</p>
+
+    <label>Tipe Pemeriksaan</label>
+    <div class="segmented" style="margin-top:6px">
+      <button type="button" data-type="HTTPS" class="active" onclick="selectType('HTTPS',this)">HTTPS</button>
+      <button type="button" data-type="HTTP" onclick="selectType('HTTP',this)">HTTP</button>
+      <button type="button" data-type="TCP" onclick="selectType('TCP',this)">TCP</button>
+    </div>
+
+    <div class="form-row" id="portRow" style="display:none">
+      <div>
+        <label>Port *</label>
+        <input id="fPort" type="number" placeholder="Wajib isi, cth: 8080">
+        <p id="errPort" class="field-error">Port harus 1 - 65535. Untuk TCP wajib diisi.</p>
+      </div>
+      <div>
+        <label>Expected Status</label>
+        <input id="fExpected" value="200">
+      </div>
+    </div>
+    <div id="expectedRow" style="display:none">
+      <label>Expected Status</label>
+      <input id="fExpected2" value="200">
+    </div>
+
+    <label>Interval & Timeout</label>
+    <div class="form-row">
+      <div><input id="fInterval" type="number" value="60" min="30"></div>
+      <div><input id="fTimeout" type="number" value="10" min="1"></div>
+    </div>
+
+    <label>Retry sebelum DOWN</label>
+    <input id="fRetry" type="number" value="2" min="1">
+
+    <label>Notifikasi Telegram</label>
+    <div class="segmented" style="margin-top:6px">
+      <button type="button" data-telegram="1" class="active" onclick="selectTelegram(1,this)">Aktif</button>
+      <button type="button" data-telegram="0" onclick="selectTelegram(0,this)">Nonaktif</button>
+    </div>
+
+    <button class="btn" id="saveBtn" style="margin-top:20px" onclick="saveMonitor()">
+      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+      <span class="btn-text">Save Monitor</span>
+    </button>
+    <button class="btn danger hidden" id="deleteBtn" style="margin-top:8px" onclick="confirmDelete()">Hapus Monitor</button>
+  </div>
+</div>
+
+<div id="confirmModal" class="modal">
+  <div class="modal-box">
+    <h2 style="margin:0">Hapus Monitor?</h2>
+    <p id="confirmText" style="color:var(--muted)">Riwayat monitor ini juga akan dihapus.</p>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn secondary" onclick="closeConfirm()">Batal</button>
+      <button class="btn danger" onclick="deleteMonitor()">Hapus</button>
+    </div>
+  </div>
+</div>
 
 <nav>
-  <button class="active" onclick="showPage('dashboard',this)"><span class="ic lg"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 3 3 5-6"/></svg></span>Dashboard</button>
-  <button onclick="showPage('monitors',this)"><span class="ic lg"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M7 10h2M11 10h2M15 10h2"/></svg></span>Monitors</button>
-  <button onclick="showPage('history',this)"><span class="ic lg"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>History</button>
-  <button onclick="showPage('settings',this)"><span class="ic lg"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span>Settings</button>
+  <button class="active" onclick="showPage('dashboard',this)">
+    <span class="ic lg"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+    Home
+  </button>
+  <button onclick="showPage('monitors',this)">
+    <span class="ic lg"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></span>
+    Monitors
+  </button>
+  <button onclick="showPage('history',this)">
+    <span class="ic lg"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>
+    History
+  </button>
+  <button onclick="showPage('settings',this)">
+    <span class="ic lg"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span>
+    Settings
+  </button>
 </nav>
 
 <script>
-let state = { monitors: [], serviceRunning: false, hasInternet: true, editingId: null, deletingId: null, allowLocalIp: false, selectedType: 'HTTPS', telegramEnabled: 1, historyRange: 'month' };
-function defaultPortFor(type){ if(type==='HTTPS') return 443; if(type==='HTTP') return 80; return null; }
-function fmtResp(ms){ return (ms!=null && ms>=0) ? ms+' ms' : '—'; }
+let state = {
+  monitors: [],
+  serviceRunning: false,
+  hasInternet: true,
+  editingId: null,
+  deletingId: null,
+  allowLocalIp: false,
+  selectedType: 'HTTPS',
+  telegramEnabled: 1,
+  historyRange: 'month'
+};
+
+function defaultPortFor(type){
+  if(type==='HTTPS') return 443;
+  if(type==='HTTP') return 80;
+  return null;
+}
+
+function fmtResp(ms){
+  return (ms!=null && ms>=0) ? ms+' ms' : '—';
+}
+
 function icon(name, cls){
-  const paths = { check: '<path d="M20 6L9 17l-5-5"/>', alert: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>', refresh: '<path d="M21 12a9 9 0 11-2.64-6.36M21 3v6h-6"/>', wifiOff: '<path d="M2 9l9-6 9 6M5 12l7-5 7 5M8 15l4-3 4 3M12 21v-3"/>' };
+  const paths = {
+    check: '<path d="M20 6L9 17l-5-5"/>',
+    alert: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+    refresh: '<path d="M21 12a9 9 0 11-2.64-6.36M21 3v6h-6"/>',
+    wifiOff: '<path d="M2 9l9-6 9 6M5 12l7-5 7 5M8 15l4-3 4 3M12 21v-3"/>'
+  };
   return `<span class="ic ${cls||'sm'}"><svg viewBox="0 0 24 24">${paths[name]||paths.check}</svg></span>`;
 }
+
 function showToast(msg, type, title){
   type = type || 'info';
   const container = document.getElementById('toastContainer');
   if(!container) return;
+
   const el = document.createElement('div');
   el.className = 'toast ' + type;
+
   const icons = {
     success: '<path d="M20 6L9 17l-5-5"/>',
     warning: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
     error: '<circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/>',
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
   };
-  const defaultTitle = type==='success' ? 'Berhasil' : type==='warning' ? 'Peringatan' : type==='error' ? 'Gagal' : 'Info';
+
+  const defaultTitle = type==='success' ? 'Berhasil' :
+    type==='warning' ? 'Peringatan' :
+    type==='error' ? 'Gagal' : 'Info';
+
   el.innerHTML = `
     <svg class="toast-icon" viewBox="0 0 24 24">${icons[type]||icons.info}</svg>
     <div class="toast-body">
@@ -326,21 +436,30 @@ function showToast(msg, type, title){
       <div class="toast-hint">Geser ke kanan untuk menutup</div>
     </div>
   `;
+
   let dismissed = false;
+
   function dismiss(){
-    if(dismissed) return; dismissed = true;
+    if(dismissed) return;
+    dismissed = true;
     clearTimeout(timer);
     el.classList.add('hide');
     setTimeout(()=>el.remove(), 220);
   }
+
   let timer = setTimeout(()=>dismiss(), 3600);
   let startX = 0, currentX = 0, isDragging = false, startTime = 0;
+
   el.addEventListener('pointerdown', (e)=>{
-    isDragging = true; startX = e.clientX; currentX = e.clientX; startTime = Date.now();
+    isDragging = true;
+    startX = e.clientX;
+    currentX = e.clientX;
+    startTime = Date.now();
     el.classList.add('swiping');
     try{ el.setPointerCapture(e.pointerId); }catch(err){}
     clearTimeout(timer);
   });
+
   el.addEventListener('pointermove', (e)=>{
     if(!isDragging) return;
     currentX = e.clientX;
@@ -349,12 +468,16 @@ function showToast(msg, type, title){
     el.style.transform = `translateX(${clamped}px)`;
     el.style.opacity = String(Math.max(0.2, 1 - clamped / 220));
   });
+
   function endSwipe(){
-    if(!isDragging) return; isDragging = false;
+    if(!isDragging) return;
+    isDragging = false;
     el.classList.remove('swiping');
+
     const dx = currentX - startX;
     const dt = Date.now() - startTime;
     const velocity = dt > 0 ? dx / dt : 0;
+
     if(dx > 80 || velocity > 0.5){
       el.style.transition = 'transform 180ms ease, opacity 180ms ease';
       el.style.transform = 'translateX(110%)';
@@ -365,65 +488,176 @@ function showToast(msg, type, title){
       el.style.transition = 'transform 200ms cubic-bezier(.22,1,.36,1), opacity 200ms';
       el.style.transform = 'translateX(0)';
       el.style.opacity = '1';
-      setTimeout(()=>{ el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; }, 200);
+      setTimeout(()=>{
+        el.style.transition = '';
+        el.style.transform = '';
+        el.style.opacity = '';
+      }, 200);
       timer = setTimeout(()=>dismiss(), 3600);
     }
   }
+
   el.addEventListener('pointerup', endSwipe);
   el.addEventListener('pointercancel', endSwipe);
   container.appendChild(el);
-  while(container.children.length > 3){ container.firstChild.remove(); }
+
+  while(container.children.length > 3){
+    container.firstChild.remove();
+  }
 }
+
 function showPage(name, btn){
   ['dashboard','monitors','history','settings'].forEach(p=>{
-    const el=document.getElementById('page-'+p);
+    const el = document.getElementById('page-'+p);
     const isTarget = p===name;
     el.classList.toggle('hidden', !isTarget);
-    if(isTarget){ el.classList.remove('switching'); void el.offsetWidth; el.classList.add('switching'); }
+    if(isTarget){
+      el.classList.remove('switching');
+      void el.offsetWidth;
+      el.classList.add('switching');
+    }
   });
-  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active');
+
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
 }
-function setTheme(v){ document.documentElement.setAttribute('data-theme', v); try{ localStorage.setItem('pantau_theme', v); }catch(e){} updateThemeIcon(); }
-function toggleTheme(){ const cur = document.documentElement.getAttribute('data-theme')==='dark' ? 'light':'dark'; setTheme(cur); const sel=document.getElementById('themeSelect'); if(sel) sel.value=cur; }
+
+function setTheme(v){
+  document.documentElement.setAttribute('data-theme', v);
+  try{ localStorage.setItem('pantau_theme', v); }catch(e){}
+  updateThemeIcon();
+}
+
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme')==='dark' ? 'light':'dark';
+  setTheme(cur);
+  const sel = document.getElementById('themeSelect');
+  if(sel) sel.value = cur;
+}
+
 function updateThemeIcon(){
   const isDark = document.documentElement.getAttribute('data-theme')==='dark';
-  const el=document.getElementById('themeIcon');
+  const el = document.getElementById('themeIcon');
   if(!el) return;
+
   el.innerHTML = isDark
     ? '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>'
-    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41-1.41"/></svg>';
 }
-try{ const s=localStorage.getItem('pantau_theme'); if(s){ document.documentElement.setAttribute('data-theme', s); document.getElementById('themeSelect').value=s; } updateThemeIcon(); }catch(e){}
-function setHistoryRange(r, btn){ state.historyRange=r; document.querySelectorAll('#page-history .segmented button').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); document.getElementById('trendBadge').textContent = r==='week'?'Week':r==='month'?'Month':'6 months'; }
+
+try{
+  const s = localStorage.getItem('pantau_theme');
+  if(s){
+    document.documentElement.setAttribute('data-theme', s);
+    document.getElementById('themeSelect').value = s;
+  }
+  updateThemeIcon();
+}catch(e){}
+
+function setHistoryRange(r, btn){
+  state.historyRange = r;
+  document.querySelectorAll('#page-history .segmented button').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('trendBadge').textContent =
+    r==='week' ? 'Week' : r==='month' ? 'Month' : '6 months';
+}
+
 function selectType(t, btn){
-  state.selectedType=t;
+  state.selectedType = t;
   document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.remove('active'));
   if(btn) btn.classList.add('active');
+
   // Port hanya untuk TCP
   const portRow = document.getElementById('portRow');
   if(portRow) portRow.style.display = (t==='TCP') ? 'grid' : 'none';
+
   const expRow = document.getElementById('expectedRow');
-  // Expected Status hanya relevan untuk HTTP/HTTPS, tapi tetap disimpan default 200
   if(expRow) expRow.style.display = 'none';
 }
-function selectTelegram(v, btn){ state.telegramEnabled=v; document.querySelectorAll('#monitorModal .segmented button[data-telegram]').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); }
-function isPrivateIp(host){ if(host==='127.0.0.1'||host==='localhost') return true; const m=host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/); if(!m) return false; const a=parseInt(m[1],10), b=parseInt(m[2],10); if(a===10) return true; if(a===172&&b>=16&&b<=31) return true; if(a===192&&b===168) return true; return false; }
-function isValidHost(h){ if(!h) return false; if(/^(\d{1,3}\.){3}\d{1,3}$/.test(h)){ return h.split('.').every(n=>{ const v=parseInt(n,10); return v>=0&&v<=255; }); } return /^[a-zA-Z0-9][a-zA-Z0-9.-]{1,253}$/.test(h) && h.includes('.') && !h.startsWith('-') && !h.endsWith('-'); }
-function showFieldError(id, show){ const el=document.getElementById(id); if(el) el.classList.toggle('show', show); }
+
+function selectTelegram(v, btn){
+  state.telegramEnabled = v;
+  document.querySelectorAll('#monitorModal .segmented button[data-telegram]').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+}
+
+function isPrivateIp(host){
+  if(host==='127.0.0.1'||host==='localhost') return true;
+  const m = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if(!m) return false;
+
+  const a = parseInt(m[1],10);
+  const b = parseInt(m[2],10);
+
+  if(a===10) return true;
+  if(a===172&&b>=16&&b<=31) return true;
+  if(a===192&&b===168) return true;
+  return false;
+}
+
+function isValidHost(h){
+  if(!h) return false;
+
+  if(/^(\d{1,3}\.){3}\d{1,3}$/.test(h)){
+    return h.split('.').every(n=>{
+      const v = parseInt(n,10);
+      return v>=0&&v<=255;
+    });
+  }
+
+  return /^[a-zA-Z0-9][a-zA-Z0-9.-]{1,253}$/.test(h) &&
+    h.includes('.') && !h.startsWith('-') && !h.endsWith('-');
+}
+
+function showFieldError(id, show){
+  const el = document.getElementById(id);
+  if(el) el.classList.toggle('show', show);
+}
+
 function validateMonitorForm(){
-  let ok=true;
-  const name=document.getElementById('fName').value.trim();
-  const host=document.getElementById('fHost').value.trim();
-  const portVal=document.getElementById('fPort').value.trim();
-  if(!name){ showFieldError('errName', true); ok=false; } else showFieldError('errName', false);
-  if(!isValidHost(host)){ document.getElementById('errHost').textContent='Host tidak valid. Contoh: example.com atau 192.168.1.10'; showFieldError('errHost', true); ok=false; }
-  else if(isPrivateIp(host) && !state.allowLocalIp){ document.getElementById('errHost').textContent='IP lokal diblokir. Aktifkan "Izinkan IP Lokal" di Settings.'; showFieldError('errHost', true); ok=false; }
-  else showFieldError('errHost', false);
+  let ok = true;
+
+  const name = document.getElementById('fName').value.trim();
+  const host = document.getElementById('fHost').value.trim();
+  const portVal = document.getElementById('fPort').value.trim();
+
+  if(!name){
+    showFieldError('errName', true);
+    ok = false;
+  } else {
+    showFieldError('errName', false);
+  }
+
+  if(!isValidHost(host)){
+    document.getElementById('errHost').textContent = 'Host tidak valid. Contoh: example.com atau 192.168.1.10';
+    showFieldError('errHost', true);
+    ok = false;
+  } else if(isPrivateIp(host) && !state.allowLocalIp){
+    document.getElementById('errHost').textContent = 'IP lokal diblokir. Aktifkan "Izinkan IP Lokal" di Settings.';
+    showFieldError('errHost', true);
+    ok = false;
+  } else {
+    showFieldError('errHost', false);
+  }
+
   // Port hanya divalidasi untuk TCP
   if(state.selectedType==='TCP'){
-    if(portVal===''){ showFieldError('errPort', true); ok=false; }
-    else { const p=parseInt(portVal,10); if(isNaN(p)||p<1||p>65535){ showFieldError('errPort', true); ok=false; } else showFieldError('errPort', false); }
-  } else { showFieldError('errPort', false); }
+    if(portVal===''){
+      showFieldError('errPort', true);
+      ok = false;
+    } else {
+      const p = parseInt(portVal,10);
+      if(isNaN(p)||p<1||p>65535){
+        showFieldError('errPort', true);
+        ok = false;
+      } else {
+        showFieldError('errPort', false);
+      }
+    }
+  } else {
+    showFieldError('errPort', false);
+  }
+
   return ok;
 }
 function statusBadge(s){
@@ -475,7 +709,6 @@ function renderMonitors(){
   }
   empty.style.display = total===0 ? 'flex' : 'none';
   const html = state.monitors.map(m=>{
-    // Tampilkan port hanya kalau TCP, atau port custom bukan 443/80
     let portLabel = '';
     if(m.type==='TCP' && m.port) portLabel = ':'+m.port;
     else if(m.type==='HTTPS' && m.port && m.port!==443) portLabel = ':'+m.port;
@@ -501,7 +734,6 @@ function openAddModal(){
   document.getElementById('fInterval').value='60'; document.getElementById('fTimeout').value='10'; document.getElementById('fRetry').value='2';
   document.getElementById('deleteBtn').classList.add('hidden');
   document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.toggle('active', b.dataset.type==='HTTPS'));
-  // HTTPS -> sembunyikan Port
   document.getElementById('portRow').style.display='none';
   document.getElementById('monitorModal').classList.add('show');
 }
@@ -538,8 +770,7 @@ function saveMonitor(){
   let portVal = document.getElementById('fPort').value.trim();
   let port = null;
   if(state.selectedType==='TCP') port = portVal==='' ? null : parseInt(portVal,10);
-  else port = defaultPortFor(state.selectedType); // HTTPS=443, HTTP=80 otomatis, user tidak isi
-  // Expected status hanya untuk HTTP/HTTPS, TCP kirim 200 default
+  else port = defaultPortFor(state.selectedType);
   let exp = document.getElementById('fExpected').value.trim()||'200';
   const payload = JSON.stringify({ id: state.editingId, name: document.getElementById('fName').value.trim(), host: document.getElementById('fHost').value.trim(), type: state.selectedType, port: port, interval_seconds: parseInt(document.getElementById('fInterval').value,10), timeout_seconds: parseInt(document.getElementById('fTimeout').value,10), retry_count: parseInt(document.getElementById('fRetry').value,10), expected_http_status: exp, telegram_enabled: state.telegramEnabled });
   if(state.editingId) callBridge('updateMonitor', payload); else callBridge('addMonitor', payload);
@@ -549,7 +780,6 @@ function doDelete(){ if(state.deletingId==null) return; callBridge('deleteMonito
 function toggleService(){
   const willStart = !state.serviceRunning;
   callBridge(willStart ? 'startService' : 'stopService');
-  // FIX CHECKING: langsung refresh berkali-kali setelah start/stop, jangan nunggu user refresh manual
   setTimeout(loadMonitors, 1000);
   setTimeout(loadMonitors, 3000);
   setTimeout(loadMonitors, 6000);
@@ -569,7 +799,6 @@ function onServiceStatus(running){
   document.getElementById('serviceBannerText').textContent = running ? 'SERVICE RUNNING — Monitoring aktif.' : 'SERVICE OFF — Monitoring berhenti. Tekan Start untuk mulai.';
   const dot=document.getElementById('serviceDot'); if(dot) dot.classList.toggle('running', !!running);
   const dotText=document.getElementById('serviceDotText'); if(dotText) dotText.textContent = running ? 'Service RUNNING • Monitoring lokal' : 'Service OFF • Monitoring lokal';
-  // Kalau service baru jalan, langsung minta data terbaru
   if(running) setTimeout(loadMonitors, 800);
 }
 function onNetworkStatus(hasInternet){ state.hasInternet = !!hasInternet; document.getElementById('noInternetBanner').classList.toggle('hidden', hasInternet); }
@@ -616,11 +845,8 @@ document.getElementById('allowLocalIp').addEventListener('change', e=>{ state.al
 document.addEventListener('DOMContentLoaded', ()=>{
   renderMonitors();
   loadMonitors();
-<<<<<<< HEAD
   callBridge('getServiceStatus');
-=======
->>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
-  // FIX UTAMA CHECKING TERUS: polling tiap 5 detik, jadi status ke-update otomatis
+  // Polling tiap 5 detik agar status otomatis diperbarui
   setInterval(()=>{ loadMonitors(); }, 5000);
 });
 </script>
