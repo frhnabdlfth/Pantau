@@ -616,7 +616,10 @@ document.getElementById('allowLocalIp').addEventListener('change', e=>{ state.al
 document.addEventListener('DOMContentLoaded', ()=>{
   renderMonitors();
   loadMonitors();
+<<<<<<< HEAD
   callBridge('getServiceStatus');
+=======
+>>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
   // FIX UTAMA CHECKING TERUS: polling tiap 5 detik, jadi status ke-update otomatis
   setInterval(()=>{ loadMonitors(); }, 5000);
 });

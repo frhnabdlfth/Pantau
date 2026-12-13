@@ -5,11 +5,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+<<<<<<< HEAD
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.content.Intent;
 import androidx.core.content.ContextCompat;
+=======
+>>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
 import org.json.JSONObject;
 import java.util.regex.Pattern;
 
@@ -33,6 +36,7 @@ public class WebBridge {
         main.post(() -> webView.evaluateJavascript(js, null));
     }
 
+<<<<<<< HEAD
     private boolean hasValidatedInternet() {
         try {
             ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -44,6 +48,8 @@ public class WebBridge {
         } catch (Exception e) { return false; }
     }
 
+=======
+>>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
     private String esc(String s) {
         return s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n");
     }
@@ -102,9 +108,14 @@ public class WebBridge {
     @JavascriptInterface
     public void getMonitors() {
         new Thread(() -> {
+<<<<<<< HEAD
             String json = db.getMonitorsJson();
             eval("onMonitorsLoaded('" + esc(json) + "')");
             eval("onNetworkStatus(" + hasValidatedInternet() + ")");
+=======
+            String json = db.getMonitorsJson(); // Fase 2: implementasi SQLite
+            eval("onMonitorsLoaded('" + esc(json) + "')");
+>>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
         }).start();
     }
 
@@ -141,6 +152,7 @@ public class WebBridge {
 
     @JavascriptInterface
     public void checkNow(String idStr) {
+<<<<<<< HEAD
         try {
             long id = Long.parseLong(idStr.trim());
             if (!MonitoringService.isRunning()) {
@@ -150,6 +162,11 @@ public class WebBridge {
             MonitoringService.requestCheck(id);
             eval("showToast('Pemeriksaan manual dimulai.', 'info')");
         } catch (Exception e) { eval("showToast('ID monitor tidak valid.', 'error')"); }
+=======
+        // Fase 4: panggil MonitorEngine. Fase 1: hanya validasi ID.
+        try { Long.parseLong(idStr.trim()); } catch (Exception e) { return; }
+        eval("showToast('Check manual dijadwalkan (engine di Fase 4).')");
+>>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
     }
 
     @JavascriptInterface
@@ -210,6 +227,7 @@ public class WebBridge {
     }
 
     @JavascriptInterface
+<<<<<<< HEAD
     public void startService() {
         try {
             Intent intent = new Intent(ctx, MonitoringService.class);
@@ -234,6 +252,12 @@ public class WebBridge {
     public void getServiceStatus() {
         eval("onServiceStatus(" + MonitoringService.isRunning() + ")");
     }
+=======
+    public void startService() { eval("onServiceStatus(true)"); /* Fase 5: start Foreground Service */ }
+
+    @JavascriptInterface
+    public void stopService() { eval("onServiceStatus(false)"); /* Fase 5 */ }
+>>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
 
     @JavascriptInterface
     public void setAllowLocalIp(String v) {

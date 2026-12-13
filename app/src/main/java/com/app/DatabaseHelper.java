@@ -296,6 +296,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return arr;
     }
 
+<<<<<<< HEAD
     public synchronized void setMonitorChecking(long monitorId) {
         SQLiteDatabase db = getWritableDatabase();
         ContentValues v = new ContentValues();
@@ -304,6 +305,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.update("monitors", v, "id = ? AND is_enabled = 1", new String[]{String.valueOf(monitorId)});
     }
 
+=======
+>>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
     // ===== CHECK HISTORY =====
     // Dipanggil MonitorEngine setelah tiap check. Bukan dari UI.
     public synchronized void insertCheckResult(long monitorId, String status, Long responseTimeMs, Integer httpCode, String errorType, String errorMsg) {
@@ -324,8 +327,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             ContentValues m = new ContentValues();
             m.put("last_checked_at", now());
             m.put("updated_at", now());
+<<<<<<< HEAD
             // NO_INTERNET adalah status tersendiri, bukan DOWN. UNKNOWN tidak menimpa status.
             if (!"UNKNOWN".equals(status)) {
+=======
+            // NETWORK_UNAVAILABLE tidak boleh ubah status jadi DOWN dan tidak nambah failures (PRD v1.1)
+            if (!"NO_INTERNET".equals(status) && !"UNKNOWN".equals(status)) {
+>>>>>>> 9c869d997fb03e565ba7bdc721672ca7e5c9d51c
                 m.put("current_status", status);
             }
             db.update("monitors", m, "id = ?", new String[]{String.valueOf(monitorId)});
