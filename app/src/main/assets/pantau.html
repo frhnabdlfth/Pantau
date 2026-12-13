@@ -74,11 +74,62 @@ main.switching{animation:fadeUp var(--dur) var(--ease)}
 .monitor-info{flex:1;min-width:0}
 .monitor-info b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .monitor-info span{font-size:12px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.monitor-right{text-align:right;flex-shrink:0}
-.monitor-right b{font-size:13px}
-.monitor-right span{font-size:11px;color:var(--muted);display:block}
-.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:var(--radius-pill);margin-top:4px}
-.badge .ic{width:12px;height:12px}
+
+.monitor-right{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  justify-content:center;
+  gap:5px;
+  flex-shrink:0;
+  min-width:112px;
+  max-width:46%;
+  text-align:right;
+}
+
+.monitor-right b{
+  font-size:13px;
+  line-height:1.2;
+  white-space:nowrap;
+}
+
+.monitor-right .monitor-time{
+  display:block;
+  font-size:10px;
+  line-height:1.3;
+  color:var(--muted);
+  white-space:normal;
+}
+
+.badge{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:24px;
+  max-width:100%;
+  padding:4px 10px;
+  margin:0;
+  border-radius:var(--radius-pill);
+  font-size:10px;
+  line-height:1;
+  font-weight:800;
+  letter-spacing:.2px;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+
+.monitor-right .badge{
+  display:inline-flex;
+  color:inherit;
+}
+
+.badge .ic{
+  width:12px;
+  height:12px;
+  flex-shrink:0;
+}
+
 .badge.up{background:#D9F0E3;color:#0F5132} .badge.down{background:#FDE0E0;color:#842029} .badge.unknown{background:#E8EEF1;color:var(--muted)} .badge.no-internet{background:#FFF3CD;color:#664D00} .badge.checking{background:#DCE6FF;color:#1D4ED8}
 .dot-pulse{width:8px;height:8px;border-radius:50%;background:var(--info);animation:pulseDot 1.4s infinite;display:inline-block}
 .segmented{display:flex;background:var(--card);border:var(--border);border-radius:var(--radius-pill);padding:4px;gap:4px}
@@ -139,6 +190,45 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
 .toast.info{background:#101820}
 [data-theme="dark"] .toast.info{background:#334155}
 .hidden{display:none!important}
+.page-header-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+
+.page-header-row > div{
+  min-width:0;
+}
+
+.page-header .btn-compact{
+  margin:0;
+  height:40px;
+  padding:0 14px;
+  flex-shrink:0;
+}
+
+@media(max-width:360px){
+  .monitor{
+    gap:8px;
+    padding:10px;
+  }
+
+  .monitor-icon{
+    width:38px;
+    height:38px;
+  }
+
+  .monitor-right{
+    min-width:96px;
+  }
+
+  .badge{
+    font-size:9px;
+    padding:4px 7px;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -181,8 +271,25 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
 </main>
 
 <main id="page-monitors" class="hidden">
-  <div class="page-header"><h1>Monitors</h1><p>Kelola, edit, dan check manual.</p></div>
-  <div class="section"><div id="monitorListFull"></div></div>
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <h1>Monitors</h1>
+        <p>Kelola, edit, dan check manual.</p>
+      </div>
+
+      <button class="btn btn-compact" onclick="openAddModal()">
+        <svg class="btn-icon" viewBox="0 0 24 24">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span class="btn-text">Tambah</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div id="monitorListFull"></div>
+  </div>
 </main>
 
 <main id="page-history" class="hidden">
@@ -716,11 +823,43 @@ function renderMonitors(){
     return `
     <div class="monitor" onclick="openDetail(${m.id})">
       <div class="monitor-icon ${dotClass(m.current_status||'UNKNOWN')}">${iconFor(m)}</div>
-      <div class="monitor-info"><b>${escapeHtml(m.name)}</b><span>${escapeHtml(m.host)} • ${escapeHtml(m.type)}${portLabel}</span></div>
-      <div class="monitor-right"><b>${fmtResp(m.response_time_ms)}</b><span>${m.last_checked_at? 'Terakhir: '+escapeHtml(m.last_checked_at):'Belum diperiksa'}</span>${statusBadge(m.current_status||'UNKNOWN')}</div>
+      <div class="monitor-right">
+  <b>${fmtResp(m.response_time_ms)}</b>
+  <span class="monitor-time">
+    ${m.last_checked_at
+      ? 'Terakhir: '+escapeHtml(m.last_checked_at)
+      : 'Belum diperiksa'}
+  </span>
+  ${statusBadge(m.current_status||'UNKNOWN')}
+</div>
     </div>`;
   }).join('');
-  list.innerHTML = html; listFull.innerHTML = html || '<p style="color:var(--muted)">Belum ada monitor.</p>';
+  list.innerHTML = html;
+
+listFull.innerHTML = html || `
+  <div class="empty">
+    <span class="ic">
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="14" rx="2"/>
+        <path d="M8 21h8M12 18v3"/>
+      </svg>
+    </span>
+
+    <h3>Belum ada monitor</h3>
+
+    <p>
+      Tambahkan website, server, atau IP lokal
+      untuk mulai melakukan monitoring.
+    </p>
+
+    <button class="btn btn-compact" onclick="openAddModal()">
+      <svg class="btn-icon" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"/>
+      </svg>
+      <span class="btn-text">Tambah Monitor</span>
+    </button>
+  </div>
+`;
   const sel=document.getElementById('historyFilter');
   const curVal = sel.value;
   sel.innerHTML='<option value="0">Semua Monitor</option>'+state.monitors.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
