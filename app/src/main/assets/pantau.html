@@ -350,6 +350,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     <label>Chat ID</label>
     <input id="telegramChatId" type="text" placeholder="-1001234567890">
     <p id="telegramError" class="field-error">Bot Token dan Chat ID wajib diisi untuk test.</p>
+    <p id="telegramStatus" style="color:var(--muted);font-size:12px;margin-top:8px"></p>
     <button class="btn secondary" style="margin-top:10px" onclick="testTelegram()">
       <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       <span class="btn-text">Kirim Test Notification</span>
@@ -459,7 +460,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     <p id="confirmText" style="color:var(--muted)">Riwayat monitor ini juga akan dihapus.</p>
     <div style="display:flex;gap:8px;margin-top:12px">
       <button class="btn secondary" onclick="closeConfirm()">Batal</button>
-      <button class="btn danger" onclick="deleteMonitor()">Hapus</button>
+      <button class="btn danger" onclick="doDelete()">Hapus</button>
     </div>
   </div>
 </div>
@@ -493,6 +494,9 @@ let state = {
   allowLocalIp: false,
   selectedType: 'HTTPS',
   telegramEnabled: 1,
+  telegramHasToken: false,
+  telegramChatId: '',
+  pendingTelegramTest: false,
   historyRange: 'month'
 };
 
@@ -686,6 +690,11 @@ function selectTelegram(v, btn){
   state.telegramEnabled = v;
   document.querySelectorAll('#monitorModal .segmented button[data-telegram]').forEach(b=>b.classList.remove('active'));
   if(btn) btn.classList.add('active');
+}
+// Sinkronkan tombol Aktif/Nonaktif dengan nilai monitor yang dibuka.
+function syncTelegramToggle(v){
+  state.telegramEnabled = v;
+  document.querySelectorAll('#monitorModal .segmented button[data-telegram]').forEach(b=>b.classList.toggle('active', Number(b.dataset.telegram)===v));
 }
 
 function isPrivateIp(host){
@@ -889,6 +898,7 @@ function openAddModal(){
   document.getElementById('fPort').value=''; document.getElementById('fExpected').value='200';
   document.getElementById('fInterval').value='60'; document.getElementById('fTimeout').value='10'; document.getElementById('fRetry').value='2';
   document.getElementById('deleteBtn').classList.add('hidden');
+  syncTelegramToggle(1);
   document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.toggle('active', b.dataset.type==='HTTPS'));
   document.getElementById('portRow').style.display='none';
   document.getElementById('monitorModal').classList.add('show');
@@ -904,6 +914,7 @@ function openDetail(id){
   document.querySelectorAll('#monitorModal .segmented button[data-type]').forEach(b=>b.classList.toggle('active', b.dataset.type===m.type));
   document.getElementById('portRow').style.display = (m.type==='TCP') ? 'grid' : 'none';
   document.getElementById('deleteBtn').classList.remove('hidden');
+  syncTelegramToggle(m.telegram_enabled===0 ? 0 : 1);
   document.getElementById('monitorModal').classList.add('show');
 }
 function closeModal(){ document.getElementById('monitorModal').classList.remove('show'); }
@@ -943,10 +954,40 @@ function toggleService(){
 function testTelegram(){
   const token=document.getElementById('telegramToken').value.trim();
   const chatId=document.getElementById('telegramChatId').value.trim();
-  if(!token || !chatId){ document.getElementById('telegramError').classList.add('show'); showToast('Isi Bot Token dan Chat ID dulu.', 'warning', 'Telegram Belum Lengkap'); return; }
+  // Token boleh kosong kalau sudah tersimpan (token tidak pernah ditampilkan lagi).
+  if(!chatId || (!token && !state.telegramHasToken)){ document.getElementById('telegramError').classList.add('show'); showToast('Isi Bot Token dan Chat ID dulu.', 'warning', 'Telegram Belum Lengkap'); return; }
   document.getElementById('telegramError').classList.remove('show');
-  callBridge('saveTelegramConfig', JSON.stringify({bot_token: token, chat_id: chatId}));
-  setTimeout(()=>{ callBridge('testTelegram'); showToast('Test notification dikirim, cek Telegram lu.', 'success', 'Telegram Terkirim'); document.getElementById('telegramToken').value=''; }, 300);
+  const changed = !!token || chatId !== state.telegramChatId;
+  if(changed){
+    // Simpan dulu (native verifikasi token), test jalan setelah onTelegramSaved(true).
+    state.pendingTelegramTest = true;
+    callBridge('saveTelegramConfig', JSON.stringify({bot_token: token, chat_id: chatId}));
+  } else {
+    // Hasil sukses/gagal ditampilkan native setelah pesan benar-benar dikirim.
+    callBridge('testTelegram');
+  }
+}
+function onTelegramSaved(ok){
+  const runTest = state.pendingTelegramTest && ok;
+  state.pendingTelegramTest = false;
+  if(ok) document.getElementById('telegramToken').value='';
+  callBridge('getTelegramStatus');
+  if(runTest) callBridge('testTelegram');
+}
+function onTelegramStatus(json){
+  try{
+    const t = JSON.parse(json||'{}');
+    state.telegramHasToken = !!t.has_token;
+    state.telegramChatId = t.chat_id || '';
+    const chatEl = document.getElementById('telegramChatId');
+    if(chatEl && !chatEl.value) chatEl.value = state.telegramChatId;
+    document.getElementById('telegramToken').placeholder = state.telegramHasToken ? 'Tersimpan. Kosongkan kalau tidak diganti.' : '123456:ABC-DEF...';
+    let txt = state.telegramHasToken && state.telegramChatId ? 'Telegram siap dipakai.' : 'Telegram belum dikonfigurasi (Bot Token & Chat ID).';
+    if(t.last_test) txt += ' Test terakhir: ' + t.last_test + '.';
+    if(t.last_send) txt += ' Notif terakhir: ' + t.last_send + '.';
+    if(t.pending || t.failed) txt += ' Antrean: ' + (t.pending||0) + ' tertunda, ' + (t.failed||0) + ' gagal.';
+    document.getElementById('telegramStatus').textContent = txt;
+  }catch(e){}
 }
 function onMonitorsLoaded(json){ try{ state.monitors = JSON.parse(json)||[]; renderMonitors(); callBridge('getStorageStats'); }catch(e){} }
 function onServiceStatus(running){
@@ -1002,6 +1043,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   renderMonitors();
   loadMonitors();
   callBridge('getServiceStatus');
+  callBridge('getTelegramStatus');
   // Polling tiap 5 detik agar status otomatis diperbarui
   setInterval(()=>{ loadMonitors(); }, 5000);
 });

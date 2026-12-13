@@ -23,7 +23,7 @@
 - `usesCleartextTraffic=true` is enabled so user-configured HTTP monitors can work. HTTP is unencrypted; HTTPS should be preferred.
 - HTTPS uses Android's default TLS certificate validation. Invalid/expired certificates are reported as TLS_ERROR, not silently accepted.
 - Monitoring runs only while the foreground service is alive. Android force-stop, device shutdown, battery restrictions and OEM process management can stop it.
-- Telegram delivery remains a later phase. This change may enqueue incident messages in the existing outbox but does not send Telegram messages.
+- Telegram delivery sudah diimplementasikan (Fase 4), lihat bagian di bawah.
 
 ## Build and device verification
 The provided workflow builds with Gradle 8.2 and JDK 17. Push this project to `main` or run the workflow manually, then install the `Pantau-debug` artifact.
@@ -38,3 +38,19 @@ Test at minimum:
 7. Confirm history rows and incidents are created and a recovered monitor closes its incident.
 
 The archive was statically inspected and source/XML edits were applied. An Android APK build and runtime test were not possible in this environment because Android SDK / Gradle are not installed here. Use the included GitHub Actions workflow for the actual compile test.
+
+## Fase 4 - Telegram
+- Baru: `TelegramManager.java`. Bot Token dienkripsi Android Keystore (AES-GCM) dan disimpan di SharedPreferences `pantau_secure`, bukan di SQLite, jadi tidak ikut backup DB. Chat ID disimpan di `app_settings` (`telegram_chat_id`).
+- `saveTelegramConfig` memverifikasi token via `getMe` sebelum disimpan. Token kosong = pakai token lama, hanya ganti Chat ID.
+- `testTelegram` benar-benar memanggil `sendMessage`. Toast sukses/gagal datang dari native, hasil terakhir disimpan di `telegram_last_test`.
+- Outbox: DOWN dan RECOVERY dikirim dari `notification_outbox`. Satu DOWN per incident (anti-spam), RECOVERY hanya kalau ada incident OPEN.
+- Retry: backoff 30s, 1m, 2m, 5m, 10m, lalu FAILED setelah 5x. HTTP 429 mengikuti `retry_after`. Pesan PENDING lebih tua dari 3 jam ditandai FAILED (basi). Tanpa internet, pesan tetap PENDING tanpa menambah retry.
+- Flush outbox: langsung setelah DOWN/pulih, plus periodik tiap ~15 detik dari scheduler engine.
+- Start Monitoring menampilkan peringatan kalau Telegram belum dikonfigurasi.
+- Belum dites di perangkat. Build lewat GitHub Actions lalu tes: test notif, token salah, Chat ID salah, matikan target (DOWN), nyalakan lagi (RECOVERY), mode pesawat (tetap PENDING).
+
+## Perbaikan setelah tes di HP
+- Tombol Hapus di dialog konfirmasi memanggil fungsi `deleteMonitor()` yang tidak ada di JS, sekarang memanggil `doDelete()`.
+- Toggle Notifikasi Telegram di form monitor sekarang mengikuti nilai monitor yang dibuka (sebelumnya tidak sinkron dan menimpa nilai saat Save).
+- Settings menampilkan "Notif terakhir" (hasil kirim outbox) dan jumlah antrean tertunda / gagal.
+- Saat konfigurasi Telegram berhasil disimpan, pesan FAILED yang umurnya < 3 jam dikirim ulang.

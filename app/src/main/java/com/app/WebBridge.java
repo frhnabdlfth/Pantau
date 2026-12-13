@@ -334,9 +334,31 @@ public class WebBridge {
 
     // ===== TELEGRAM =====
 
+    // Kirim status konfigurasi ke UI. Token TIDAK pernah dikirim balik,
+    // hanya flag has_token.
+    @JavascriptInterface
+    public void getTelegramStatus() {
+        new Thread(() -> {
+            try {
+                JSONObject o = new JSONObject();
+
+                o.put("has_token", TelegramManager.hasToken(ctx));
+                o.put("chat_id", TelegramManager.getChatId(db));
+                o.put("last_test", db.getSetting("telegram_last_test", ""));
+                o.put("last_send", db.getSetting("telegram_last_send", ""));
+                o.put("pending", db.countOutbox("PENDING"));
+                o.put("failed", db.countOutbox("FAILED"));
+
+                eval("onTelegramStatus('" + esc(o.toString()) + "')");
+
+            } catch (Exception e) {
+                eval("onTelegramStatus('{}')");
+            }
+        }).start();
+    }
+
     @JavascriptInterface
     public void saveTelegramConfig(String jsonStr) {
-        // Token tidak boleh dikirim kembali ke JavaScript atau ditulis ke log.
         new Thread(() -> {
             try {
                 JSONObject j = new JSONObject(jsonStr);
@@ -344,28 +366,111 @@ public class WebBridge {
                 String chatId = j.optString("chat_id", "").trim();
                 String token = j.optString("bot_token", "").trim();
 
-                if (token.isEmpty() || chatId.isEmpty()) {
-                    eval("showToast('Bot Token dan Chat ID wajib diisi.')");
+                if (chatId.isEmpty()) {
+                    eval("showToast('Chat ID wajib diisi.', 'warning', 'Telegram Belum Lengkap')");
+                    eval("onTelegramSaved(false)");
                     return;
                 }
 
-                // TODO:
-                // Implementasikan penyimpanan token menggunakan Android Keystore.
-                // Jangan menyimpan token secara plaintext.
+                if (!TelegramManager.isValidChatId(chatId)) {
+                    eval("showToast('Format Chat ID tidak valid. Contoh: -1001234567890', 'warning', 'Chat ID Salah')");
+                    eval("onTelegramSaved(false)");
+                    return;
+                }
 
-                eval("showToast('Konfigurasi Telegram diterima.')");
+                // Token kosong = pakai token yang sudah tersimpan, ganti Chat ID saja.
+                if (token.isEmpty()) {
+
+                    if (!TelegramManager.hasToken(ctx)) {
+                        eval("showToast('Bot Token wajib diisi.', 'warning', 'Telegram Belum Lengkap')");
+                        eval("onTelegramSaved(false)");
+                        return;
+                    }
+
+                    TelegramManager.setChatId(db, chatId);
+
+                    TelegramManager.requeueRecentFailed(db);
+                    eval("showToast('Chat ID disimpan. Token lama tetap dipakai.', 'success', 'Telegram Tersimpan')");
+                    eval("onTelegramSaved(true)");
+                    return;
+                }
+
+                if (!TelegramManager.isValidToken(token)) {
+                    eval("showToast('Format Bot Token tidak valid. Contoh: 123456:ABC-DEF...', 'warning', 'Token Salah')");
+                    eval("onTelegramSaved(false)");
+                    return;
+                }
+
+                if (!hasValidatedInternet()) {
+                    eval("showToast('Butuh internet buat verifikasi token.', 'warning', 'Tidak Ada Internet')");
+                    eval("onTelegramSaved(false)");
+                    return;
+                }
+
+                // Verifikasi token ke Telegram (getMe) sebelum disimpan.
+                TelegramManager.Result me = TelegramManager.getMe(token);
+
+                if (!me.ok) {
+                    eval("showToast('" + esc(me.message) + "', 'error', 'Token Ditolak')");
+                    eval("onTelegramSaved(false)");
+                    return;
+                }
+
+                // Token dienkripsi dengan Android Keystore, bukan plaintext.
+                TelegramManager.saveToken(ctx, token);
+                TelegramManager.setChatId(db, chatId);
+
+                TelegramManager.requeueRecentFailed(db);
+                eval("showToast('Token valid (" + esc(me.message) + "). Konfigurasi tersimpan.', 'success', 'Telegram Tersimpan')");
+                eval("onTelegramSaved(true)");
 
             } catch (Exception e) {
-                eval("showToast('Gagal simpan Telegram.')");
+                eval("showToast('Gagal simpan Telegram.', 'error')");
+                eval("onTelegramSaved(false)");
             }
         }).start();
     }
 
     @JavascriptInterface
     public void testTelegram() {
-        // TODO:
-        // Implementasikan pengiriman test melalui TelegramManager.
-        eval("showToast('Test Telegram belum diimplementasikan.')");
+        new Thread(() -> {
+            try {
+                if (!TelegramManager.isConfigured(ctx, db)) {
+                    eval("showToast('Simpan Bot Token dan Chat ID dulu.', 'warning', 'Telegram Belum Lengkap')");
+                    return;
+                }
+
+                if (!hasValidatedInternet()) {
+                    eval("showToast('Tidak ada internet, test tidak bisa dikirim.', 'warning', 'Tidak Ada Internet')");
+                    return;
+                }
+
+                TelegramManager.Result r = TelegramManager.sendTest(ctx, db);
+
+                // Simpan hasil terakhir sebagai log sederhana (tanpa token).
+                String stamp = new java.text.SimpleDateFormat(
+                    "yyyy-MM-dd HH:mm:ss",
+                    java.util.Locale.US
+                ).format(new java.util.Date());
+
+                db.setSetting(
+                    "telegram_last_test",
+                    stamp + (r.ok ? " - berhasil" : " - gagal: " + r.message)
+                );
+
+                if (r.ok) {
+                    eval("showToast('Pesan test masuk ke Telegram. Cek chat lu.', 'success', 'Telegram Terkirim')");
+
+                } else {
+                    eval("showToast('" + esc(r.message) + "', 'error', 'Telegram Gagal')");
+                }
+
+                getTelegramStatus();
+
+            } catch (Exception e) {
+                eval("showToast('Test Telegram gagal dijalankan.', 'error')");
+            }
+        }).start();
     }
 
     // ===== MONITORING SERVICE =====
@@ -380,6 +485,13 @@ public class WebBridge {
             ContextCompat.startForegroundService(ctx, intent);
 
             eval("onServiceStatus(true)");
+
+            // Ingatkan kalau Telegram belum siap, supaya DOWN tidak diam-diam tak terkirim.
+            new Thread(() -> {
+                if (!TelegramManager.isConfigured(ctx, db)) {
+                    eval("showToast('Telegram belum dikonfigurasi, notifikasi DOWN tidak akan terkirim.', 'warning', 'Telegram Belum Siap')");
+                }
+            }).start();
 
         } catch (Exception e) {
             eval("onServiceStatus(false)");

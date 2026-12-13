@@ -780,6 +780,141 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.update("notification_outbox", v, "id = ?", new String[]{String.valueOf(outboxId)});
     }
 
+    // ===== OUTBOX TELEGRAM =====
+
+    // Waktu sekarang digeser sekian detik, format sama dengan now()
+    // supaya bisa dibandingkan sebagai string.
+    private static String shiftedNow(long seconds) {
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+        f.setTimeZone(TimeZone.getDefault());
+        return f.format(new Date(System.currentTimeMillis() + seconds * 1000L));
+    }
+
+    // Ambil pesan PENDING yang sudah waktunya dikirim (urut paling lama dulu).
+    public synchronized JSONArray getPendingOutbox(int limit) {
+        JSONArray arr = new JSONArray();
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = null;
+
+        try {
+            c = db.query(
+                "notification_outbox",
+                new String[]{"id", "message", "retry_count", "notification_type"},
+                "status = 'PENDING' AND (next_attempt_at IS NULL OR next_attempt_at <= ?)",
+                new String[]{now()},
+                null,
+                null,
+                "id ASC",
+                String.valueOf(limit)
+            );
+
+            while (c != null && c.moveToNext()) {
+                JSONObject o = new JSONObject();
+
+                o.put("id", c.getLong(0));
+                o.put("message", c.getString(1));
+                o.put("retry_count", c.getInt(2));
+                o.put("notification_type", c.getString(3));
+
+                arr.put(o);
+            }
+
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+
+        return arr;
+    }
+
+    public synchronized void markOutboxSent(long outboxId) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues v = new ContentValues();
+
+        v.put("status", "SENT");
+        v.put("sent_at", now());
+        v.putNull("next_attempt_at");
+
+        db.update("notification_outbox", v, "id = ?", new String[]{String.valueOf(outboxId)});
+    }
+
+    // Jadwalkan percobaan ulang. Kalau sudah melewati maxRetry, tandai FAILED.
+    public synchronized void scheduleOutboxRetry(
+        long outboxId,
+        int retryCount,
+        long delaySeconds,
+        int maxRetry
+    ) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues v = new ContentValues();
+
+        v.put("retry_count", retryCount);
+
+        if (retryCount >= maxRetry) {
+            v.put("status", "FAILED");
+            v.putNull("next_attempt_at");
+
+        } else {
+            v.put("status", "PENDING");
+            v.put("next_attempt_at", shiftedNow(delaySeconds));
+        }
+
+        db.update("notification_outbox", v, "id = ?", new String[]{String.valueOf(outboxId)});
+    }
+
+    public synchronized int countOutbox(String status) {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = null;
+
+        try {
+            c = db.rawQuery(
+                "SELECT COUNT(*) FROM notification_outbox WHERE status = ?",
+                new String[]{status}
+            );
+
+            return c.moveToFirst() ? c.getInt(0) : 0;
+
+        } catch (Exception e) {
+            return 0;
+
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    // Setelah konfigurasi Telegram dibenerin, kirim ulang pesan gagal yang masih baru.
+    public synchronized void requeueFailedOutbox(long maxAgeSeconds) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues v = new ContentValues();
+
+        v.put("status", "PENDING");
+        v.put("retry_count", 0);
+        v.putNull("next_attempt_at");
+
+        db.update(
+            "notification_outbox",
+            v,
+            "status = 'FAILED' AND created_at >= ?",
+            new String[]{shiftedNow(-maxAgeSeconds)}
+        );
+    }
+
+    // Pesan PENDING yang terlalu lama dianggap basi dan ditandai FAILED.
+    public synchronized void expireOldOutbox(long maxAgeSeconds) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues v = new ContentValues();
+
+        v.put("status", "FAILED");
+        v.putNull("next_attempt_at");
+
+        db.update(
+            "notification_outbox",
+            v,
+            "status = 'PENDING' AND created_at < ?",
+            new String[]{shiftedNow(-maxAgeSeconds)}
+        );
+    }
+
     // ===== RETENSI - Hapus history lama bertahap, jangan blokir UI =====
     public synchronized int cleanupOldHistory() {
         int retention = getSettingInt("retention_days", 30);
