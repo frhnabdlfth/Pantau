@@ -137,6 +137,7 @@ main.switching{animation:fadeUp var(--dur) var(--ease)}
 .segmented button.active{background:var(--primary);color:var(--primary-text);transform:scale(1.02)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .mini-card{background:var(--card);border:var(--border);border-radius:var(--radius-md);padding:14px;transition:transform 180ms var(--ease)}
+.mini-card:active{transform:scale(.98)}
 .mini-card span{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
 .mini-card b{font-size:22px;display:block;margin-top:8px}
 .mini-card small{font-size:11px;color:var(--muted)}
@@ -227,58 +228,6 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     padding:4px 7px;
   }
 }
-
-
-/* ===== Feedback sentuhan: mengikuti bentuk tiap tombol ===== */
-
-/* Hilangkan kotak biru/abu-abu bawaan WebView saat elemen disentuh */
-*{-webkit-tap-highlight-color:transparent}
-
-/* Elemen yang bisa ditekan: efek dipotong mengikuti border-radius masing-masing
-   (pill untuk tombol, lingkaran untuk icon-btn, kartu membulat untuk monitor) */
-.btn,.icon-btn,nav button,.segmented button,.monitor{
-  position:relative;
-  overflow:hidden;
-  isolation:isolate;
-  -webkit-user-select:none;
-  user-select:none;
-  -webkit-touch-callout:none;
-  touch-action:manipulation;
-}
-
-/* Outline fokus hanya untuk keyboard, bentuknya mengikuti radius elemen */
-button:focus{outline:none}
-button:focus-visible,.monitor:focus-visible{outline:2px solid var(--info);outline-offset:2px}
-
-/* Status tekan per jenis tombol */
-.btn:active{transform:scale(.97)}
-.icon-btn:active{transform:scale(.88)}
-nav button:active{transform:scale(.94)}
-.segmented button:active{transform:scale(.96)}
-.monitor:active{transform:scale(.98)}
-
-/* Baris riwayat memakai class .monitor tapi tidak bisa diklik */
-.monitor:not([onclick]){cursor:default}
-.monitor:not([onclick]):active{transform:none;box-shadow:none}
-
-/* Ripple dari titik sentuh, warnanya mengikuti warna teks tombol (aman di mode gelap) */
-.ripple{
-  position:absolute;
-  border-radius:50%;
-  background:currentColor;
-  opacity:.22;
-  pointer-events:none;
-  transform:scale(0);
-  animation:rippleIn 460ms var(--ease) forwards;
-  transition:opacity 360ms ease;
-  z-index:0;
-}
-.ripple.out{opacity:0}
-.monitor .ripple{opacity:.10}
-@keyframes rippleIn{to{transform:scale(1)}}
-
-/* Animasi masuk kartu hanya saat pertama kali tampil, bukan tiap polling 5 detik */
-body.rendered .monitor{animation:none}
 
 </style>
 </head>
@@ -446,7 +395,7 @@ body.rendered .monitor{animation:none}
     <button class="btn secondary" style="margin-top:8px" onclick="loadIncidents()">Lihat Incidents</button>
 
     <h2>Info</h2>
-    <p style="font-size:13px;color:var(--muted)">Versi: <b style="color:var(--text)">1.2.2 (Fase 4 - Telegram + Restore + UI)</b><br>Database: <b style="color:var(--text)">v1</b> • Sideload • Local-first</p>
+    <p style="font-size:13px;color:var(--muted)">Versi: <b style="color:var(--text)">1.2.1 (Fase 4 - Telegram + Restore)</b><br>Database: <b style="color:var(--text)">v1</b> • Sideload • Local-first</p>
   </div>
 </main>
 
@@ -568,10 +517,7 @@ let state = {
   telegramChatId: '',
   pendingTelegramTest: false,
   historyRange: 'month',
-  page: 'dashboard',
-  pressing: false,
-  deferredMonitors: null,
-  lastMonitorsJson: null
+  page: 'dashboard'
 };
 
 function defaultPortFor(type){
@@ -1074,22 +1020,7 @@ function onTelegramStatus(json){
     document.getElementById('telegramStatus').textContent = txt;
   }catch(e){}
 }
-function onMonitorsLoaded(json){
-  try{
-    // Jangan ganti isi layar saat jari sedang menekan, supaya ketukan tidak hilang.
-    if(state.pressing){ state.deferredMonitors = json; return; }
-
-    // Data sama dengan sebelumnya: tidak perlu render ulang (hindari kedip tiap 5 detik).
-    if(json === state.lastMonitorsJson) return;
-    state.lastMonitorsJson = json;
-
-    state.monitors = JSON.parse(json)||[];
-    renderMonitors();
-    document.body.classList.add('rendered');
-
-    if(state.page==='settings') callBridge('getStorageStats');
-  }catch(e){}
-}
+function onMonitorsLoaded(json){ try{ state.monitors = JSON.parse(json)||[]; renderMonitors(); if(state.page==='settings') callBridge('getStorageStats'); }catch(e){} }
 function onServiceStatus(running){
   state.serviceRunning = !!running;
   document.getElementById('serviceBtnText').textContent = running ? 'Stop Monitoring' : 'Start Monitoring';
@@ -1166,84 +1097,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
   setInterval(()=>{ if(!document.hidden) loadMonitors(); }, 5000);
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) loadMonitors(); });
 });
-// ===== Ripple + status tekan: efek mengikuti bentuk tombol (pill, lingkaran, kartu) =====
-(function(){
-  const PRESSABLE = '.btn,.icon-btn,nav button,.segmented button,.monitor';
-
-  // Dipanggil saat jari diangkat: lepas kunci render dan terapkan data yang tertunda.
-  function endPress(){
-    state.pressing = false;
-
-    // Beri waktu event click berjalan dulu sebelum DOM diganti.
-    setTimeout(()=>{
-      if(state.pressing || !state.deferredMonitors) return;
-
-      const j = state.deferredMonitors;
-      state.deferredMonitors = null;
-      onMonitorsLoaded(j);
-    }, 80);
-  }
-
-  document.addEventListener('pointerdown', e=>{
-    if(e.pointerType === 'mouse' && e.button !== 0) return;
-
-    const el = e.target.closest(PRESSABLE);
-
-    if(!el || el.disabled) return;
-
-    // Baris riwayat memakai class .monitor tapi tidak bisa diklik.
-    if(el.classList.contains('monitor') && !el.hasAttribute('onclick')) return;
-
-    state.pressing = true;
-
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    // Diameter = 2x jarak ke sudut terjauh, supaya ripple menutupi seluruh bentuk tombol.
-    const d = Math.ceil(
-      Math.hypot(Math.max(x, rect.width - x), Math.max(y, rect.height - y)) * 2
-    );
-
-    const rp = document.createElement('span');
-    rp.className = 'ripple';
-    rp.style.width = d + 'px';
-    rp.style.height = d + 'px';
-    rp.style.left = (x - d / 2) + 'px';
-    rp.style.top = (y - d / 2) + 'px';
-    el.appendChild(rp);
-
-    const born = performance.now();
-    let released = false;
-    let safety = null;
-
-    const release = ()=>{
-      if(released) return;
-      released = true;
-
-      document.removeEventListener('pointerup', release, true);
-      document.removeEventListener('pointercancel', release, true);
-      clearTimeout(safety);
-
-      // Ripple minimal tampil ~260 ms, lalu memudar dan dihapus.
-      const wait = Math.max(0, 260 - (performance.now() - born));
-
-      setTimeout(()=>{
-        rp.classList.add('out');
-        setTimeout(()=>rp.remove(), 380);
-      }, wait);
-
-      endPress();
-    };
-
-    // pointercancel muncul saat jari mulai scroll, jadi ripple tidak nyangkut.
-    document.addEventListener('pointerup', release, true);
-    document.addEventListener('pointercancel', release, true);
-
-    // Pengaman kalau event lepas tidak pernah datang.
-    safety = setTimeout(release, 2000);
-  }, true);
-})();
 </script>
 </body>
 </html>

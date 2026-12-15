@@ -30,6 +30,19 @@ public class WebBridge {
     private static final Pattern IP_PATTERN =
         Pattern.compile("^(\\d{1,3}\\.){3}\\d{1,3}$");
 
+    // Pemilih file backup (SAF) disediakan oleh MainActivity.
+    public interface RestorePicker {
+        void pick();
+    }
+
+    private volatile RestorePicker restorePicker;
+
+    private static final long MAX_RESTORE_BYTES = 200L * 1024 * 1024;
+
+    public void setRestorePicker(RestorePicker picker) {
+        this.restorePicker = picker;
+    }
+
     public WebBridge(Context ctx, WebView webView) {
         this.ctx = ctx.getApplicationContext();
         this.webView = webView;
@@ -752,6 +765,127 @@ public class WebBridge {
             } catch (Exception e) {
                 eval("showToast('Backup gagal.', 'error')");
             }
+        }).start();
+    }
+
+    // ===== RESTORE DATABASE =====
+
+    // Dipanggil dari JS setelah user mengonfirmasi. Membuka pemilih file Android.
+    @JavascriptInterface
+    public void restoreDatabase() {
+        main.post(() -> {
+            RestorePicker p = restorePicker;
+
+            if (p == null) {
+                eval("showToast('Pemilih file tidak tersedia.', 'error', 'Restore')");
+                return;
+            }
+
+            p.pick();
+        });
+    }
+
+    // Dipanggil MainActivity setelah user memilih file backup.
+    public void restoreFromUri(android.net.Uri uri) {
+
+        new Thread(() -> {
+
+            java.io.File tmp = new java.io.File(ctx.getCacheDir(), "restore_tmp.db");
+            java.io.File safety = new java.io.File(ctx.getFilesDir(), "pre_restore_safety.db");
+
+            try {
+                eval("showToast('Memeriksa file backup...', 'info', 'Restore')");
+
+                // 1. Salin file pilihan user ke cache (batas ukuran 200 MB).
+                try (java.io.InputStream in =
+                         ctx.getContentResolver().openInputStream(uri);
+                     java.io.FileOutputStream out =
+                         new java.io.FileOutputStream(tmp)) {
+
+                    if (in == null) {
+                        throw new java.io.IOException("stream null");
+                    }
+
+                    byte[] buf = new byte[8192];
+                    long total = 0;
+                    int len;
+
+                    while ((len = in.read(buf)) > 0) {
+                        total += len;
+
+                        if (total > MAX_RESTORE_BYTES) {
+                            throw new java.io.IOException("terlalu besar");
+                        }
+
+                        out.write(buf, 0, len);
+                    }
+                }
+
+                // 2. Validasi dulu sebelum service dihentikan.
+                String err = DatabaseHelper.validateBackupFile(tmp);
+
+                if (err != null) {
+                    eval("showToast('" + esc(err) + "', 'error', 'Restore Gagal')");
+                    return;
+                }
+
+                // 3. Hentikan monitoring supaya tidak menulis saat database diganti.
+                stopMonitoringAndWait();
+
+                // 4. Timpa database (otomatis rollback kalau gagal).
+                err = db.restoreDatabase(tmp, safety);
+
+                if (err != null) {
+                    eval("showToast('" + esc(err) + "', 'error', 'Restore Gagal')");
+                    eval("onRestoreDone(false)");
+                    return;
+                }
+
+                eval("onRestoreDone(true)");
+
+            } catch (java.io.IOException e) {
+                eval("showToast('File tidak bisa dibaca atau lebih dari 200 MB.', 'error', 'Restore Gagal')");
+
+            } catch (Exception e) {
+                eval("showToast('Restore gagal.', 'error', 'Restore Gagal')");
+
+            } finally {
+                tmp.delete();
+            }
+
+        }).start();
+    }
+
+    private void stopMonitoringAndWait() {
+
+        try {
+            if (MonitoringService.isRunning()) {
+
+                ctx.stopService(new Intent(ctx, MonitoringService.class));
+
+                // Tunggu service benar-benar berhenti (maks 3 detik).
+                for (int i = 0; i < 30 && MonitoringService.isRunning(); i++) {
+                    Thread.sleep(100);
+                }
+            }
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+
+        } catch (Exception ignored) {
+        }
+
+        eval("onServiceStatus(false)");
+    }
+
+    // ===== SETTING IP LOKAL (dimuat ke UI saat app dibuka / setelah restore) =====
+
+    @JavascriptInterface
+    public void getAllowLocalIp() {
+        new Thread(() -> {
+            boolean allow = db.getSettingInt("allow_local_ip", 0) == 1;
+
+            eval("onAllowLocalIpChanged(" + allow + ")");
         }).start();
     }
 }

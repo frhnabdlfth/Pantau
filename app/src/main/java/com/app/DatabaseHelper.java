@@ -40,8 +40,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return local;
     }
 
+    private final Context appContext;
+
     private DatabaseHelper(Context ctx) {
         super(ctx, DATABASE_NAME, null, DATABASE_VERSION);
+        this.appContext = ctx.getApplicationContext();
     }
 
     private static String now() {
@@ -1145,15 +1148,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     // ===== BACKUP / RESTORE - File copy, token tidak ikut karena token di Keystore =====
-    public synchronized boolean backupDatabase(java.io.File destFile) {
-        try {
-            SQLiteDatabase db = getReadableDatabase();
-            db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).close();
 
-            java.io.File src = new java.io.File(db.getPath());
+    private static void copyFile(java.io.File src, java.io.File dst)
+        throws java.io.IOException {
 
-            java.io.FileInputStream in = new java.io.FileInputStream(src);
-            java.io.FileOutputStream out = new java.io.FileOutputStream(destFile);
+        try (java.io.FileInputStream in = new java.io.FileInputStream(src);
+             java.io.FileOutputStream out = new java.io.FileOutputStream(dst)) {
 
             byte[] buf = new byte[8192];
             int len;
@@ -1162,8 +1162,32 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 out.write(buf, 0, len);
             }
 
-            in.close();
-            out.close();
+            out.getFD().sync();
+        }
+    }
+
+    // File pendamping SQLite harus dihapus saat file database diganti.
+    private static void deleteSideFiles(java.io.File dbFile) {
+        new java.io.File(dbFile.getPath() + "-wal").delete();
+        new java.io.File(dbFile.getPath() + "-shm").delete();
+        new java.io.File(dbFile.getPath() + "-journal").delete();
+    }
+
+    public synchronized boolean backupDatabase(java.io.File destFile) {
+        try {
+            SQLiteDatabase db = getReadableDatabase();
+
+            // Cursor harus dijalankan (moveToFirst), kalau tidak PRAGMA tidak pernah dieksekusi
+            // dan isi WAL bisa tertinggal di luar file backup.
+            Cursor cp = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null);
+
+            try {
+                cp.moveToFirst();
+            } finally {
+                cp.close();
+            }
+
+            copyFile(new java.io.File(db.getPath()), destFile);
 
             return true;
 
@@ -1172,61 +1196,151 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
-    public synchronized boolean restoreDatabase(java.io.File srcFile) {
-        try {
-            // Validasi dasar: file harus SQLite (header "SQLite format 3")
-            java.io.FileInputStream in = new java.io.FileInputStream(srcFile);
+    // Validasi file backup tanpa menyentuh database aktif.
+    // Hasil: null = valid, selain itu pesan error untuk user.
+    public static String validateBackupFile(java.io.File f) {
+
+        if (f == null || !f.exists() || f.length() < 512) {
+            return "File kosong atau bukan database Pantau.";
+        }
+
+        // Header SQLite ("SQLite format 3").
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+
             byte[] header = new byte[16];
+            int n = 0;
 
-            if (in.read(header) != 16) {
-                in.close();
-                return false;
+            while (n < 16) {
+                int r = in.read(header, n, 16 - n);
+                if (r < 0) break;
+                n += r;
             }
 
-            in.close();
-
-            String h = new String(header, "UTF-8");
-            if (!h.startsWith("SQLite format 3")) return false;
-
-            // Tutup DB aktif sebelum menimpa file
-            close();
-
-            SQLiteDatabase db = getReadableDatabase();
-            java.io.File dest = new java.io.File(db.getPath());
-
-            db.close();
-            close();
-
-            java.io.FileInputStream fin = new java.io.FileInputStream(srcFile);
-            java.io.FileOutputStream fout = new java.io.FileOutputStream(dest);
-
-            byte[] buf = new byte[8192];
-            int len;
-
-            while ((len = fin.read(buf)) > 0) {
-                fout.write(buf, 0, len);
+            if (n != 16
+                || !new String(header, "ISO-8859-1").startsWith("SQLite format 3")) {
+                return "File bukan database SQLite.";
             }
-
-            fin.close();
-            fout.close();
-
-            // Verifikasi setelah restore: tabel monitors harus tersedia
-            SQLiteDatabase check = getReadableDatabase();
-
-            Cursor c = check.rawQuery(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='monitors'",
-                null
-            );
-
-            boolean ok = (c != null && c.moveToFirst());
-
-            if (c != null) c.close();
-            check.close();
-
-            return ok;
 
         } catch (Exception e) {
-            return false;
+            return "File backup tidak bisa dibaca.";
+        }
+
+        SQLiteDatabase t = null;
+        Cursor c = null;
+
+        try {
+            try {
+                t = SQLiteDatabase.openDatabase(
+                    f.getPath(), null, SQLiteDatabase.OPEN_READONLY
+                );
+
+            } catch (Exception e) {
+                // Sebagian versi Android gagal membuka DB mode WAL secara read-only.
+                t = SQLiteDatabase.openDatabase(
+                    f.getPath(), null, SQLiteDatabase.OPEN_READWRITE
+                );
+            }
+
+            int v = t.getVersion();
+
+            if (v < 1 || v > DATABASE_VERSION) {
+                return "Versi database backup (v" + v
+                    + ") tidak cocok, app mendukung sampai v"
+                    + DATABASE_VERSION + ".";
+            }
+
+            String[] required = {
+                "monitors", "check_history", "incidents",
+                "app_settings", "notification_outbox"
+            };
+
+            for (String name : required) {
+
+                c = t.rawQuery(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    new String[]{name}
+                );
+
+                boolean ok = c.moveToFirst();
+
+                c.close();
+                c = null;
+
+                if (!ok) {
+                    return "Backup tidak lengkap, tabel '" + name + "' tidak ada.";
+                }
+            }
+
+            c = t.rawQuery("PRAGMA quick_check", null);
+
+            if (!c.moveToFirst()
+                || !"ok".equalsIgnoreCase(c.getString(0))) {
+                return "Database backup rusak (integrity check gagal).";
+            }
+
+            return null;
+
+        } catch (Exception e) {
+            return "Database backup tidak bisa dibuka.";
+
+        } finally {
+            if (c != null) c.close();
+            if (t != null) t.close();
+        }
+    }
+
+    // Timpa database aktif dengan file backup.
+    // Hasil: null = sukses, selain itu pesan error (data lama dikembalikan otomatis).
+    public synchronized String restoreDatabase(
+        java.io.File srcFile,
+        java.io.File safetyCopy
+    ) {
+
+        String err = validateBackupFile(srcFile);
+
+        if (err != null) return err;
+
+        java.io.File dest = appContext.getDatabasePath(DATABASE_NAME);
+
+        // Salinan pengaman database sekarang, dipakai untuk rollback.
+        if (!backupDatabase(safetyCopy)) {
+            return "Gagal membuat salinan pengaman, restore dibatalkan.";
+        }
+
+        try {
+            close();
+            deleteSideFiles(dest);
+            copyFile(srcFile, dest);
+
+            // Buka ulang database hasil restore dan pastikan bisa dibaca.
+            SQLiteDatabase db = getWritableDatabase();
+
+            Cursor c = db.rawQuery("SELECT COUNT(*) FROM monitors", null);
+
+            try {
+                c.moveToFirst();
+            } finally {
+                c.close();
+            }
+
+            // Status lama tidak relevan lagi, service dalam keadaan berhenti.
+            db.execSQL("UPDATE monitors SET current_status='UNKNOWN'");
+
+            return null;
+
+        } catch (Exception e) {
+
+            // Rollback ke database sebelum restore.
+            try {
+                close();
+                deleteSideFiles(dest);
+                copyFile(safetyCopy, dest);
+                getWritableDatabase();
+
+            } catch (Exception ignored) {
+            }
+
+            return "Restore gagal, data lama dikembalikan.";
         }
     }
 }

@@ -10,6 +10,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -22,10 +24,24 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private WebBridge bridge;
 
+    // Pemilih file backup untuk Restore Database (Storage Access Framework).
+    private ActivityResultLauncher<String[]> restoreLauncher;
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Harus didaftarkan di onCreate, sebelum Activity STARTED.
+        restoreLauncher = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(),
+            uri -> {
+                // uri null = user membatalkan pemilihan file.
+                if (uri != null && bridge != null) {
+                    bridge.restoreFromUri(uri);
+                }
+            }
+        );
 
         webView = new WebView(this);
         setContentView(webView);
@@ -46,6 +62,11 @@ public class MainActivity extends AppCompatActivity {
         s.setMediaPlaybackRequiresUserGesture(true);
 
         bridge = new WebBridge(this, webView);
+
+        // Tombol Restore di Settings membuka pemilih file (semua tipe, file .db).
+        bridge.setRestorePicker(
+            () -> restoreLauncher.launch(new String[]{"*/*"})
+        );
 
         // Hanya satu nama bridge (sebelumnya didaftarkan 3 nama).
         webView.addJavascriptInterface(bridge, "PantauBridge");
