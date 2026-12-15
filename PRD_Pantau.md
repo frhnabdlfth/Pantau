@@ -1,8 +1,8 @@
 # PRD - PANTAU
 **Product Requirements Document**
-Versi: 1.1.5 - Revisi Terakhir
-Tanggal: 13 Des 2026
-Status: Fase 1-3 Selesai, Fase 3 Fix Selesai, Fase 4 Belum Mulai
+Versi: 1.2.0 - Revisi Terakhir
+Tanggal: 15 Des 2026
+Status: Fase 1-3 Selesai, Fase 4 Kode Selesai (belum dites di HP), Fase 5 Belum Mulai
 
 ## 1. Gambaran Produk
 **Pantau** adalah aplikasi Android monitoring lokal, local-first, sideload. Buat mantau website, server, dan IP lokal. Kalo DOWN, kirim notif ke Telegram.
@@ -46,7 +46,7 @@ Bukan SaaS, bukan server 24/7. Monitoring jalan selama app / service Android jal
     - Expected Status: default 200, untuk HTTP/HTTPS
     - Interval (detik) default 60, min 30
     - Timeout (detik) default 10, min 1
-    - Retry sebelum DOWN default 2
+    - Retry sebelum DOWN default 2 (0-10, 0 = tanpa retry)
     - Notifikasi Telegram: Aktif / Nonaktif
 - Validasi: Nama kosong, Host invalid, IP lokal diblokir kalo setting belum diizinkan, Port TCP invalid.
 
@@ -60,10 +60,10 @@ Bukan SaaS, bukan server 24/7. Monitoring jalan selama app / service Android jal
 - **Tampilan:** Tema Terang / Gelap
 - **Monitoring:** Interval, Timeout, Retry, Izinkan IP Lokal / Privat + Warning Box (scan range IP dilarang)
 - **Telegram:** Bot Token (password, tidak ditampilkan lagi), Chat ID, Tombol Kirim Test Notification
-- **Service:** Start / Stop Monitoring
+- **Service:** Start / Stop Monitoring, tombol Matikan Battery Optimization
 - **Storage:** Total Monitor, Riwayat Tersimpan, Insiden Terbuka, Ukuran DB, Retensi 30 hari, Refresh, Bersihkan Riwayat Lama, Backup Database ke `Download/Pantau/`
 - **Incidents:** List incident OPEN / RESOLVED
-- **Info:** Versi 1.1.5 (Fase 3), Database v1
+- **Info:** Versi 1.2.0 (Fase 4 + perbaikan), Database v1
 
 ## 5. Logika Monitoring - REVISI PENTING
 
@@ -141,3 +141,30 @@ Catatan perilaku:
 - Monitoring berjalan selama Foreground Service aktif; Force Stop, perangkat mati, pembatasan OEM/baterai, dan batasan sistem Android tetap berlaku.
 
 Status implementasi ini belum dianggap lulus acceptance sebelum APK dibangun melalui GitHub Actions dan diuji pada perangkat Android nyata untuk HTTPS, HTTP, TCP, retry, NO_INTERNET, serta Stop/Start.
+
+## 11. Perubahan v1.2.0 (15 Des 2026)
+
+Keamanan:
+- WebView hanya boleh memuat `file:///android_asset/`. Navigasi ke URL lain diblokir, jadi halaman luar tidak bisa memanggil bridge.
+- Bridge hanya didaftarkan dengan satu nama (`PantauBridge`). Nama `Android` dan `Native` dihapus.
+- `setAllowFileAccess(false)`; asset lokal tetap bisa dimuat.
+
+Monitoring:
+- Redirect HTTP/HTTPS diikuti manual (maks 5 hop), termasuk HTTP -> HTTPS. Di tiap hop: kode cocok Expected Status -> UP, redirect -> ikuti, selain itu -> DOWN. Akibatnya Expected Status `301` / `3xx` sekarang bisa dipakai.
+- Retry bisa 0 (tanpa retry). Rentang valid 0-10.
+- Target IP lokal/privat hanya butuh jaringan aktif (WiFi LAN tanpa internet tetap dicek). Target publik tetap butuh internet tervalidasi. Telegram tetap butuh internet tervalidasi.
+- Error baru `NO_ROUTE`: host tidak terjangkau, biasanya HP berada di jaringan berbeda dari server lokal. Tambahan `TOO_MANY_REDIRECTS` dan `REDIRECT_ERROR`.
+- `isPrivateIp` (native dan JS) kini mencakup `127.0.0.0/8`, `169.254.0.0/16`, `100.64.0.0/10` (CGNAT / Tailscale), dan IPv6 loopback / ULA / link-local. Konsekuensi: host Tailscale (`100.x.x.x`) butuh "Izinkan IP Lokal / Privat" aktif.
+
+Android:
+- `POST_NOTIFICATIONS` diminta saat runtime (Android 13+).
+- Start Monitoring meminta pengecualian battery optimization satu kali; bisa diulang dari Settings.
+
+Internal:
+- `DatabaseHelper` menjadi singleton (`getInstance`), dipakai bersama oleh engine dan bridge.
+- Polling UI hanya saat app terlihat; statistik storage hanya dimuat saat Settings dibuka.
+- Hapus plugin Kotlin dan `core-ktx` (semua kode Java).
+- `applicationId` = `com.frhnabdlfth.pantau` (namespace kode tetap `com.app`). Ini terpasang sebagai app baru, bukan update dari `com.app`.
+- `versionName` 1.2.0, `versionCode` 2. Gradle wrapper diperbaiki. Workflow memakai `./gradlew` dan membangun APK release bertanda tangan kalau secret keystore diisi.
+
+Belum dites di perangkat: semua poin di atas, ditambah acceptance Fase 3 yang masih terbuka.

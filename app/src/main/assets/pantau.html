@@ -335,14 +335,9 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
       <div><label>Interval (detik)</label><input id="defaultInterval" type="number" value="60" min="30"></div>
       <div><label>Timeout (detik)</label><input id="defaultTimeout" type="number" value="10" min="1"></div>
     </div>
-    <label>Retry sebelum DOWN</label>
-    <input id="defaultRetry" type="number" value="2" min="1">
+    <label>Retry sebelum DOWN (0 = tanpa retry)</label>
+    <input id="defaultRetry" type="number" value="2" min="0" max="10">
     <label><input type="checkbox" id="allowLocalIp" style="width:auto"> Izinkan IP Lokal / Privat</label>
-
-    <div class="warning-box" style="margin-top:8px">
-      <span class="ic sm"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span>
-      <span>Memantau IP lokal bisa mengekspos perangkat di jaringan lokal lu. Hanya aktifkan kalau lu paham. Fitur scan range IP dilarang.</span>
-    </div>
 
     <h2>Telegram</h2>
     <label>Bot Token (tidak pernah ditampilkan kembali)</label>
@@ -382,12 +377,16 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     </button>
     <p style="color:var(--muted);font-size:12px;margin-top:8px">Backup disimpan ke Download/Pantau/. Token Telegram tidak ikut ter-backup. Setelah restore di HP lain, input ulang Bot Token.</p>
 
+    <h2>Keandalan Service</h2>
+    <button class="btn secondary" onclick="callBridge('requestBatteryExemption')">Matikan Battery Optimization</button>
+    <p style="color:var(--muted);font-size:12px;margin-top:8px">Supaya Android tidak mematikan monitoring di latar belakang. Beberapa merek HP (Xiaomi, Oppo, Vivo, Samsung) juga perlu "Autostart" / "Tidak dibatasi" di pengaturan app.</p>
+
     <h2>Incidents</h2>
     <div id="incidentList"></div>
     <button class="btn secondary" style="margin-top:8px" onclick="loadIncidents()">Lihat Incidents</button>
 
     <h2>Info</h2>
-    <p style="font-size:13px;color:var(--muted)">Versi: <b style="color:var(--text)">1.1.5 (Fase 3 - Storage + Backup)</b><br>Database: <b style="color:var(--text)">v1</b> • Sideload • Local-first</p>
+    <p style="font-size:13px;color:var(--muted)">Versi: <b style="color:var(--text)">1.2.0 (Fase 4 - Telegram + Perbaikan)</b><br>Database: <b style="color:var(--text)">v1</b> • Sideload • Local-first</p>
   </div>
 </main>
 
@@ -437,8 +436,8 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
       <div><input id="fTimeout" type="number" value="10" min="1"></div>
     </div>
 
-    <label>Retry sebelum DOWN</label>
-    <input id="fRetry" type="number" value="2" min="1">
+    <label>Retry sebelum DOWN (0 = tanpa retry)</label>
+    <input id="fRetry" type="number" value="2" min="0" max="10">
 
     <label>Notifikasi Telegram</label>
     <div class="segmented" style="margin-top:6px">
@@ -497,7 +496,8 @@ let state = {
   telegramHasToken: false,
   telegramChatId: '',
   pendingTelegramTest: false,
-  historyRange: 'month'
+  historyRange: 'month',
+  page: 'dashboard'
 };
 
 function defaultPortFor(type){
@@ -544,7 +544,6 @@ function showToast(msg, type, title){
     <div class="toast-body">
       <div class="toast-title">${title || defaultTitle}</div>
       <div class="toast-msg">${msg}</div>
-      <div class="toast-hint">Geser ke kanan untuk menutup</div>
     </div>
   `;
 
@@ -618,6 +617,8 @@ function showToast(msg, type, title){
 }
 
 function showPage(name, btn){
+  state.page = name;
+  if(name==='settings') callBridge('getStorageStats');
   ['dashboard','monitors','history','settings'].forEach(p=>{
     const el = document.getElementById('page-'+p);
     const isTarget = p===name;
@@ -698,16 +699,25 @@ function syncTelegramToggle(v){
 }
 
 function isPrivateIp(host){
-  if(host==='127.0.0.1'||host==='localhost') return true;
-  const m = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  // Samakan dengan WebBridge.isPrivateIp() di sisi native.
+  const h = String(host||'').trim().toLowerCase();
+  if(h==='localhost') return true;
+
+  // IPv6: loopback, ULA (fc00::/7), link-local (fe80::/10)
+  if(h.includes(':')) return h==='::1' || /^(fc|fd|fe[89ab])/.test(h);
+
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if(!m) return false;
 
   const a = parseInt(m[1],10);
   const b = parseInt(m[2],10);
 
-  if(a===10) return true;
-  if(a===172&&b>=16&&b<=31) return true;
-  if(a===192&&b===168) return true;
+  if(a===127) return true;                  // loopback
+  if(a===10) return true;                   // 10.0.0.0/8
+  if(a===172&&b>=16&&b<=31) return true;    // 172.16.0.0/12
+  if(a===192&&b===168) return true;         // 192.168.0.0/16
+  if(a===169&&b===254) return true;         // link-local
+  if(a===100&&b>=64&&b<=127) return true;   // CGNAT / Tailscale
   return false;
 }
 
@@ -989,7 +999,7 @@ function onTelegramStatus(json){
     document.getElementById('telegramStatus').textContent = txt;
   }catch(e){}
 }
-function onMonitorsLoaded(json){ try{ state.monitors = JSON.parse(json)||[]; renderMonitors(); callBridge('getStorageStats'); }catch(e){} }
+function onMonitorsLoaded(json){ try{ state.monitors = JSON.parse(json)||[]; renderMonitors(); if(state.page==='settings') callBridge('getStorageStats'); }catch(e){} }
 function onServiceStatus(running){
   state.serviceRunning = !!running;
   document.getElementById('serviceBtnText').textContent = running ? 'Stop Monitoring' : 'Start Monitoring';
@@ -1045,7 +1055,9 @@ document.addEventListener('DOMContentLoaded', ()=>{
   callBridge('getServiceStatus');
   callBridge('getTelegramStatus');
   // Polling tiap 5 detik agar status otomatis diperbarui
-  setInterval(()=>{ loadMonitors(); }, 5000);
+  // Hanya polling saat app terlihat (hemat baterai).
+  setInterval(()=>{ if(!document.hidden) loadMonitors(); }, 5000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) loadMonitors(); });
 });
 </script>
 </body>

@@ -33,7 +33,7 @@ public class WebBridge {
     public WebBridge(Context ctx, WebView webView) {
         this.ctx = ctx.getApplicationContext();
         this.webView = webView;
-        this.db = new DatabaseHelper(this.ctx);
+        this.db = DatabaseHelper.getInstance(this.ctx);
     }
 
     private void eval(String js) {
@@ -114,27 +114,45 @@ public class WebBridge {
     public static boolean isPrivateIp(String host) {
         if (host == null) return false;
 
-        if (host.equals("127.0.0.1")
-            || host.equalsIgnoreCase("localhost")) {
-            return true;
+        String h = host.trim().toLowerCase(java.util.Locale.ROOT);
+
+        if (h.equals("localhost")) return true;
+
+        // IPv6: loopback, ULA (fc00::/7), link-local (fe80::/10).
+        if (h.contains(":")) {
+            return h.equals("::1")
+                || h.startsWith("fc")
+                || h.startsWith("fd")
+                || h.startsWith("fe8")
+                || h.startsWith("fe9")
+                || h.startsWith("fea")
+                || h.startsWith("feb");
         }
 
-        if (!IP_PATTERN.matcher(host).matches()) {
+        if (!IP_PATTERN.matcher(h).matches()) {
             return false;
         }
 
-        String[] p = host.split("\\.");
+        String[] p = h.split("\\.");
 
-        int a = Integer.parseInt(p[0]);
-        int b = Integer.parseInt(p[1]);
+        int a;
+        int b;
 
-        if (a == 10) return true;
-
-        if (a == 172 && b >= 16 && b <= 31) {
-            return true;
+        try {
+            a = Integer.parseInt(p[0]);
+            b = Integer.parseInt(p[1]);
+        } catch (NumberFormatException e) {
+            return false;
         }
 
-        return a == 192 && b == 168;
+        if (a == 127) return true;                      // loopback 127.0.0.0/8
+        if (a == 10) return true;                       // 10.0.0.0/8
+        if (a == 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+        if (a == 192 && b == 168) return true;          // 192.168.0.0/16
+        if (a == 169 && b == 254) return true;          // link-local 169.254.0.0/16
+        if (a == 100 && b >= 64 && b <= 127) return true; // CGNAT / Tailscale 100.64.0.0/10
+
+        return false;
     }
 
     private boolean validateMonitor(JSONObject j) {
@@ -168,7 +186,7 @@ public class WebBridge {
 
             int interval = j.optInt("interval_seconds", 0);
             int timeout = j.optInt("timeout_seconds", 0);
-            int retry = j.optInt("retry_count", 0);
+            int retry = j.optInt("retry_count", -1);
 
             if (interval < 30 || interval > 86400) {
                 return false;
@@ -178,7 +196,8 @@ public class WebBridge {
                 return false;
             }
 
-            if (retry < 1 || retry > 10) {
+            // 0 = tanpa retry, maksimal 10.
+            if (retry < 0 || retry > 10) {
                 return false;
             }
 
@@ -486,6 +505,10 @@ public class WebBridge {
 
             eval("onServiceStatus(true)");
 
+            // Minta pengecualian battery optimization (sekali saja) supaya
+            // service tidak mudah dibunuh sistem / OEM.
+            requestBatteryExemptionOnce();
+
             // Ingatkan kalau Telegram belum siap, supaya DOWN tidak diam-diam tak terkirim.
             new Thread(() -> {
                 if (!TelegramManager.isConfigured(ctx, db)) {
@@ -506,6 +529,52 @@ public class WebBridge {
                 + "', 'error')"
             );
         }
+    }
+
+    // ===== BATTERY OPTIMIZATION =====
+
+    private void requestBatteryExemptionOnce() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M) {
+                return;
+            }
+
+            android.os.PowerManager pm =
+                (android.os.PowerManager) ctx.getSystemService(
+                    Context.POWER_SERVICE
+                );
+
+            if (pm == null
+                || pm.isIgnoringBatteryOptimizations(ctx.getPackageName())) {
+                return;
+            }
+
+            // Jangan menganggu user berulang kali.
+            if (db.getSettingInt("battery_prompted", 0) == 1) {
+                return;
+            }
+
+            db.setSetting("battery_prompted", "1");
+
+            Intent i = new Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+            );
+
+            i.setData(android.net.Uri.parse("package:" + ctx.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+            ctx.startActivity(i);
+
+        } catch (Exception ignored) {
+            // Beberapa OEM tidak punya layar ini, abaikan.
+        }
+    }
+
+    @JavascriptInterface
+    public void requestBatteryExemption() {
+        // Dipanggil manual dari Settings kalau user mau mengulang.
+        db.setSetting("battery_prompted", "0");
+        requestBatteryExemptionOnce();
     }
 
     @JavascriptInterface

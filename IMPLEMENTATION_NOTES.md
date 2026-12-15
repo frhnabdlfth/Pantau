@@ -11,13 +11,13 @@
 - Network connectivity is reported to the existing NO INTERNET banner.
 
 ## Check semantics
-- HTTP/HTTPS: GET `/`, follows redirects, and compares the final response code against Expected Status.
+- HTTP/HTTPS: GET `/`, redirects are followed manually (max 5 hops, including HTTP -> HTTPS). At each hop a code matching Expected Status is UP; a redirect is followed; anything else is DOWN.
 - Expected Status accepts a single code (`200`), comma-separated codes (`200,204`) or a class (`2xx`).
 - TCP: attempts a socket connection to the configured host and port.
-- `retry_count` is the number of retries after the first attempt. For example, 2 means up to 3 attempts.
+- `retry_count` is the number of retries after the first attempt (0-10). 0 means a single attempt; 2 means up to 3 attempts.
 - `timeout_seconds` applies to connect and read operations.
 - DNS, timeout, TLS, refused connection and unexpected HTTP status are recorded as DOWN after retries.
-- No validated internet is recorded as NO_INTERNET and does not open an incident.
+- No validated internet is recorded as NO_INTERNET and does not open an incident. Exception: private/local IP targets only need an active network, so a LAN without internet is still checked.
 
 ## Important Android / security notes
 - `usesCleartextTraffic=true` is enabled so user-configured HTTP monitors can work. HTTP is unencrypted; HTTPS should be preferred.
@@ -54,3 +54,13 @@ The archive was statically inspected and source/XML edits were applied. An Andro
 - Toggle Notifikasi Telegram di form monitor sekarang mengikuti nilai monitor yang dibuka (sebelumnya tidak sinkron dan menimpa nilai saat Save).
 - Settings menampilkan "Notif terakhir" (hasil kirim outbox) dan jumlah antrean tertunda / gagal.
 - Saat konfigurasi Telegram berhasil disimpan, pesan FAILED yang umurnya < 3 jam dikirim ulang.
+
+## v1.2.0 - Perbaikan dari review kode
+- WebView: navigasi non-asset diblokir, bridge cuma `PantauBridge`, `allowFileAccess` dimatikan.
+- Redirect manual (HTTP -> HTTPS ikut terbaca), retry 0 diizinkan, error `NO_ROUTE` / `TOO_MANY_REDIRECTS` / `REDIRECT_ERROR`.
+- Target IP lokal tidak lagi diblok oleh syarat "internet tervalidasi".
+- `isPrivateIp` diperluas (127/8, 169.254/16, 100.64/10, IPv6) di native dan JS.
+- Izin notifikasi runtime dan permintaan pengecualian battery optimization.
+- `DatabaseHelper` singleton. Polling UI hemat. Kotlin dihapus. Gradle wrapper diperbaiki. Signing release via secret CI.
+- `applicationId` jadi `com.frhnabdlfth.pantau`: terpasang sebagai app baru, backup DB dulu kalau perlu data lama (token Telegram tetap harus diinput ulang).
+- Verifikasi: kode dicompile-check terhadap `android.jar` API 23, tidak ada error di `MonitorEngine`, `DatabaseHelper`, `TelegramManager`. Build APK penuh dan tes di HP tetap harus lewat GitHub Actions.

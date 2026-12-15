@@ -19,7 +19,28 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final int DATABASE_VERSION = 1;
     public static final String DATABASE_NAME = "pantau.db";
 
-    public DatabaseHelper(Context ctx) {
+    // Singleton: engine dan bridge harus memakai satu instance yang sama,
+    // supaya `synchronized` benar-benar melindungi semua akses database.
+    private static volatile DatabaseHelper instance;
+
+    public static DatabaseHelper getInstance(Context ctx) {
+        DatabaseHelper local = instance;
+
+        if (local == null) {
+            synchronized (DatabaseHelper.class) {
+                local = instance;
+
+                if (local == null) {
+                    local = new DatabaseHelper(ctx.getApplicationContext());
+                    instance = local;
+                }
+            }
+        }
+
+        return local;
+    }
+
+    private DatabaseHelper(Context ctx) {
         super(ctx, DATABASE_NAME, null, DATABASE_VERSION);
     }
 

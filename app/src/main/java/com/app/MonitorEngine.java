@@ -11,6 +11,7 @@ import org.json.JSONObject;
 import javax.net.ssl.SSLException;
 import java.net.ConnectException;
 import java.net.HttpURLConnection;
+import java.net.NoRouteToHostException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URI;
@@ -29,6 +30,9 @@ import java.util.concurrent.TimeUnit;
  * WebView hanya digunakan sebagai antarmuka pengguna.
  */
 public final class MonitorEngine {
+
+    // Batas redirect manual (HttpURLConnection tidak mengikuti HTTP -> HTTPS).
+    private static final int MAX_REDIRECTS = 5;
 
     private final Context context;
     private final DatabaseHelper db;
@@ -52,7 +56,7 @@ public final class MonitorEngine {
 
     public MonitorEngine(Context context) {
         this.context = context.getApplicationContext();
-        this.db = new DatabaseHelper(this.context);
+        this.db = DatabaseHelper.getInstance(this.context);
     }
 
     // ===== START ENGINE =====
@@ -198,8 +202,12 @@ public final class MonitorEngine {
 
         long id = monitor.optLong("id");
 
-        // Jangan mengubah status monitor jika internet perangkat mati.
-        if (!hasValidatedInternet()) {
+        // Target IP lokal/privat cukup butuh jaringan aktif (WiFi LAN tanpa
+        // internet pun valid). Target publik wajib internet tervalidasi.
+        boolean localTarget =
+            WebBridge.isPrivateIp(monitor.optString("host", "").trim());
+
+        if (!hasConnectivityFor(localTarget)) {
 
             db.insertCheckResult(
                 id,
@@ -207,17 +215,20 @@ public final class MonitorEngine {
                 null,
                 null,
                 "NETWORK_UNAVAILABLE",
-                "Perangkat tidak memiliki koneksi internet tervalidasi."
+                localTarget
+                    ? "Perangkat tidak terhubung ke jaringan apa pun."
+                    : "Perangkat tidak memiliki koneksi internet tervalidasi."
             );
 
             return;
         }
 
-        // Status CHECKING hanya ditulis setelah internet tersedia.
+        // Status CHECKING hanya ditulis setelah jaringan tersedia.
         db.setMonitorChecking(id);
 
+        // retry_count = jumlah percobaan ulang setelah percobaan pertama (0-10).
         int retries = Math.max(
-            1,
+            0,
             Math.min(10, monitor.optInt("retry_count", 2))
         );
 
@@ -253,7 +264,7 @@ public final class MonitorEngine {
                 }
 
                 // Periksa ulang koneksi sebelum mencoba kembali.
-                if (!hasValidatedInternet()) {
+                if (!hasConnectivityFor(localTarget)) {
 
                     last = new CheckResult(
                         "NO_INTERNET",
@@ -428,7 +439,10 @@ public final class MonitorEngine {
             String scheme =
                 "HTTPS".equals(type) ? "https" : "http";
 
-            URI uri = new URI(
+            String expected =
+                m.optString("expected_http_status", "200");
+
+            URI current = new URI(
                 scheme,
                 null,
                 host,
@@ -438,57 +452,90 @@ public final class MonitorEngine {
                 null
             );
 
-            HttpURLConnection connection =
-                (HttpURLConnection) uri.toURL().openConnection();
+            // Redirect diikuti manual supaya HTTP -> HTTPS (lintas protokol) ikut terbaca.
+            // Di setiap hop: kalau kode sudah cocok Expected Status -> UP,
+            // kalau redirect -> ikuti, selain itu -> DOWN.
+            for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
 
-            connection.setRequestMethod("GET");
+                HttpProbe probe = probeOnce(current, timeoutMs);
 
-            connection.setConnectTimeout(timeoutMs);
-            connection.setReadTimeout(timeoutMs);
+                if (expectedStatus(expected, probe.code)) {
 
-            connection.setInstanceFollowRedirects(true);
-            connection.setUseCaches(false);
+                    return CheckResult.up(
+                        elapsed(start),
+                        probe.code
+                    );
+                }
 
-            connection.setRequestProperty(
-                "User-Agent",
-                "Pantau-Android-Monitor/1.0"
-            );
+                boolean redirect =
+                    probe.code == 301
+                    || probe.code == 302
+                    || probe.code == 303
+                    || probe.code == 307
+                    || probe.code == 308;
 
-            connection.setRequestProperty(
-                "Connection",
-                "close"
-            );
+                if (!redirect) {
 
-            int code;
+                    return new CheckResult(
+                        "DOWN",
+                        elapsed(start),
+                        probe.code,
+                        "HTTP_STATUS",
+                        "HTTP "
+                            + probe.code
+                            + " tidak sesuai Expected Status "
+                            + expected
+                            + "."
+                    );
+                }
 
-            try {
-                code = connection.getResponseCode();
+                if (probe.location == null || probe.location.isEmpty()) {
 
-            } finally {
-                connection.disconnect();
+                    return new CheckResult(
+                        "DOWN",
+                        elapsed(start),
+                        probe.code,
+                        "REDIRECT_ERROR",
+                        "HTTP " + probe.code + " tanpa header Location."
+                    );
+                }
+
+                if (hop == MAX_REDIRECTS) {
+
+                    return new CheckResult(
+                        "DOWN",
+                        elapsed(start),
+                        probe.code,
+                        "TOO_MANY_REDIRECTS",
+                        "Redirect melebihi " + MAX_REDIRECTS + " kali."
+                    );
+                }
+
+                URI next = current.resolve(probe.location.trim());
+
+                String nextScheme = next.getScheme();
+
+                if (nextScheme == null
+                    || !(nextScheme.equalsIgnoreCase("http")
+                        || nextScheme.equalsIgnoreCase("https"))) {
+
+                    return new CheckResult(
+                        "DOWN",
+                        elapsed(start),
+                        probe.code,
+                        "REDIRECT_ERROR",
+                        "Redirect ke skema yang tidak didukung."
+                    );
+                }
+
+                current = next;
             }
 
-            if (expectedStatus(
-                m.optString("expected_http_status", "200"),
-                code
-            )) {
-
-                return CheckResult.up(
-                    elapsed(start),
-                    code
-                );
-            }
-
-            return new CheckResult(
-                "DOWN",
-                elapsed(start),
-                code,
-                "HTTP_STATUS",
-                "HTTP "
-                    + code
-                    + " tidak sesuai Expected Status "
-                    + m.optString("expected_http_status", "200")
-                    + "."
+            // Tidak akan tercapai, loop selalu return.
+            return CheckResult.down(
+                "TOO_MANY_REDIRECTS",
+                "Redirect melebihi batas.",
+                elapsed(start)
             );
 
         } catch (UnknownHostException e) {
@@ -515,7 +562,29 @@ public final class MonitorEngine {
                 elapsed(start)
             );
 
+        } catch (NoRouteToHostException e) {
+
+            // Biasanya terjadi saat HP ada di jaringan lain dari server lokal.
+            return CheckResult.down(
+                "NO_ROUTE",
+                "Tidak ada rute ke host (HP mungkin di jaringan berbeda).",
+                elapsed(start)
+            );
+
         } catch (ConnectException e) {
+
+            String em = String.valueOf(e.getMessage())
+                .toLowerCase(Locale.ROOT);
+
+            if (em.contains("unreachable")
+                || em.contains("no route")) {
+
+                return CheckResult.down(
+                    "NO_ROUTE",
+                    "Host tidak terjangkau (HP mungkin di jaringan berbeda).",
+                    elapsed(start)
+                );
+            }
 
             return CheckResult.down(
                 "CONNECTION_REFUSED",
@@ -530,6 +599,58 @@ public final class MonitorEngine {
                 safeMessage(e),
                 elapsed(start)
             );
+        }
+    }
+
+    // ===== SATU REQUEST HTTP (tanpa auto-redirect) =====
+
+    private static HttpProbe probeOnce(URI uri, int timeoutMs)
+        throws Exception {
+
+        HttpURLConnection connection =
+            (HttpURLConnection) uri.toURL().openConnection();
+
+        try {
+
+            connection.setRequestMethod("GET");
+
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(timeoutMs);
+
+            // Redirect ditangani manual di checkOnce().
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+
+            connection.setRequestProperty(
+                "User-Agent",
+                "Pantau-Android-Monitor/1.2"
+            );
+
+            connection.setRequestProperty(
+                "Connection",
+                "close"
+            );
+
+            int code = connection.getResponseCode();
+
+            return new HttpProbe(
+                code,
+                connection.getHeaderField("Location")
+            );
+
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static final class HttpProbe {
+
+        final int code;
+        final String location;
+
+        HttpProbe(int code, String location) {
+            this.code = code;
+            this.location = location;
         }
     }
 
@@ -592,6 +713,35 @@ public final class MonitorEngine {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    // Jaringan aktif apa pun (WiFi/Ethernet/VPN/seluler), validasi internet tidak wajib.
+    private boolean hasActiveNetwork() {
+
+        try {
+
+            ConnectivityManager cm =
+                (ConnectivityManager) context.getSystemService(
+                    Context.CONNECTIVITY_SERVICE
+                );
+
+            if (cm == null) return false;
+
+            Network network = cm.getActiveNetwork();
+
+            if (network == null) return false;
+
+            return cm.getNetworkCapabilities(network) != null;
+
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean hasConnectivityFor(boolean localTarget) {
+        return localTarget
+            ? hasActiveNetwork()
+            : hasValidatedInternet();
     }
 
     // ===== RESPONSE TIME =====

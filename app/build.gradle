@@ -1,36 +1,57 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
 }
+
+// Signing release dibaca dari environment variable (tidak ada rahasia di repo).
+// Kalau variabel tidak diisi, build release tetap jalan tapi tidak ditandatangani.
+def keystorePath = System.getenv('PANTAU_KEYSTORE_PATH')
+def hasSigning = keystorePath != null && file(keystorePath).exists()
 
 android {
     namespace 'com.app'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.app'
+        // applicationId diganti dari 'com.app' (terlalu generik).
+        // namespace tetap 'com.app' supaya package kode tidak berubah.
+        applicationId 'com.frhnabdlfth.pantau'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.2.0'
+    }
+
+    signingConfigs {
+        if (hasSigning) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('PANTAU_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('PANTAU_KEY_ALIAS')
+                keyPassword System.getenv('PANTAU_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         release {
+            // Tetap false: method @JavascriptInterface bisa terhapus R8 tanpa keep rules.
             minifyEnabled false
+
+            if (hasSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = '17'
-    }
 }
 
 dependencies {
-    implementation 'androidx.core:core-ktx:1.12.0'
+    // Semua kode Java, jadi Kotlin dan core-ktx tidak dipakai.
+    implementation 'androidx.core:core:1.12.0'
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'
 }
