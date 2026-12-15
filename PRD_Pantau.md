@@ -1,6 +1,6 @@
 # PRD - PANTAU
 **Product Requirements Document**
-Versi: 1.2.0 - Revisi Terakhir
+Versi: 1.2.2 - Revisi Terakhir
 Tanggal: 15 Des 2026
 Status: Fase 1-3 Selesai, Fase 4 Kode Selesai (belum dites di HP), Fase 5 Belum Mulai
 
@@ -61,9 +61,9 @@ Bukan SaaS, bukan server 24/7. Monitoring jalan selama app / service Android jal
 - **Monitoring:** Interval, Timeout, Retry, Izinkan IP Lokal / Privat + Warning Box (scan range IP dilarang)
 - **Telegram:** Bot Token (password, tidak ditampilkan lagi), Chat ID, Tombol Kirim Test Notification
 - **Service:** Start / Stop Monitoring, tombol Matikan Battery Optimization
-- **Storage:** Total Monitor, Riwayat Tersimpan, Insiden Terbuka, Ukuran DB, Retensi 30 hari, Refresh, Bersihkan Riwayat Lama, Backup Database ke `Download/Pantau/`
+- **Storage:** Total Monitor, Riwayat Tersimpan, Insiden Terbuka, Ukuran DB, Retensi 30 hari, Refresh, Bersihkan Riwayat Lama, Backup Database ke `Download/Pantau/`, Restore Database dari file `.db`
 - **Incidents:** List incident OPEN / RESOLVED
-- **Info:** Versi 1.2.0 (Fase 4 + perbaikan), Database v1
+- **Info:** Versi 1.2.2 (Fase 4 + restore + UI), Database v1
 
 ## 5. Logika Monitoring - REVISI PENTING
 
@@ -168,3 +168,22 @@ Internal:
 - `versionName` 1.2.0, `versionCode` 2. Gradle wrapper diperbaiki. Workflow memakai `./gradlew` dan membangun APK release bertanda tangan kalau secret keystore diisi.
 
 Belum dites di perangkat: semua poin di atas, ditambah acceptance Fase 3 yang masih terbuka.
+
+## 12. Perubahan v1.2.1 (15 Des 2026)
+
+- **Restore Database** di Settings: konfirmasi -> pilih file `.db` lewat pemilih file Android (SAF) -> validasi -> restore.
+- Validasi file: header SQLite, versi DB (1 sampai versi app), 5 tabel wajib, `PRAGMA quick_check`. File tidak valid ditolak tanpa mengubah apa pun.
+- Monitoring dihentikan otomatis sebelum restore. Setelah restore semua status monitor jadi `UNKNOWN`, user menekan Start Monitoring lagi.
+- Salinan pengaman database lama (`files/pre_restore_safety.db`) dibuat sebelum menimpa, dipakai rollback otomatis kalau restore gagal.
+- Token Telegram tetap tidak ikut backup/restore (Keystore perangkat). Chat ID ikut karena ada di `app_settings`.
+- Perbaikan: `backupDatabase` sekarang benar-benar menjalankan `PRAGMA wal_checkpoint` (sebelumnya cursor tidak pernah dieksekusi, isi WAL bisa tertinggal di luar file backup).
+- Perbaikan: checkbox "Izinkan IP Lokal / Privat" dimuat dari database saat app dibuka (`getAllowLocalIp`), sebelumnya selalu tampil mati setelah app dibuka ulang.
+
+## 13. Perubahan v1.2.2 (15 Des 2026) - UI/UX sentuhan
+
+- Kotak highlight bawaan WebView saat elemen disentuh dimatikan (`-webkit-tap-highlight-color: transparent`).
+- Efek ketuk mengikuti bentuk tiap elemen: ripple dari titik sentuh yang dipotong oleh `border-radius` elemen itu sendiri (pill untuk tombol dan tab, lingkaran untuk icon-btn, kartu membulat untuk monitor). Warna ripple mengikuti warna teks, jadi aman di mode terang dan gelap.
+- Status tekan per jenis: Button `.97`, icon-btn `.88`, nav `.94`, segmented `.96`, kartu monitor `.98`.
+- Baris riwayat (class `.monitor` tanpa `onclick`) dan tombol `disabled` tidak mendapat efek tekan. `.mini-card` tidak lagi punya efek tekan karena tidak bisa diklik.
+- Outline fokus hanya untuk keyboard (`:focus-visible`) dan mengikuti bentuk elemen.
+- Perbaikan: daftar monitor dirender ulang tiap polling 5 detik sehingga animasi masuk kartu berulang (berkedip) dan ketukan bisa hilang kalau DOM diganti saat jari menekan. Sekarang render dilewati kalau data sama, ditunda saat jari menekan, dan animasi masuk hanya sekali.
