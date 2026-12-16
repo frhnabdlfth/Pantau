@@ -724,20 +724,10 @@ public class WebBridge {
     @JavascriptInterface
     public void backupDatabase() {
         new Thread(() -> {
+
+            java.io.File tmp = new java.io.File(ctx.getCacheDir(), "backup_tmp.db");
+
             try {
-                java.io.File downloadDir =
-                    android.os.Environment.getExternalStoragePublicDirectory(
-                        android.os.Environment.DIRECTORY_DOWNLOADS
-                    );
-
-                java.io.File pantauDir =
-                    new java.io.File(downloadDir, "Pantau");
-
-                if (!pantauDir.exists() && !pantauDir.mkdirs()) {
-                    eval("showToast('Gagal membuat folder backup.', 'error')");
-                    return;
-                }
-
                 String name =
                     "pantau-backup-"
                     + new java.text.SimpleDateFormat(
@@ -746,26 +736,123 @@ public class WebBridge {
                     ).format(new java.util.Date())
                     + ".db";
 
-                java.io.File dest = new java.io.File(pantauDir, name);
-
-                boolean ok = db.backupDatabase(dest);
-
-                if (ok) {
-                    eval(
-                        "showToast('Backup berhasil: "
-                        + name
-                        + ". Token Telegram tidak ikut ter-backup.', "
-                        + "'success', 'Backup Berhasil')"
-                    );
-
-                } else {
-                    eval("showToast('Backup gagal. Coba lagi.', 'error')");
+                // 1. Snapshot database ke cache (checkpoint WAL ikut dijalankan).
+                if (!db.backupDatabase(tmp)) {
+                    eval("showToast('Backup gagal. Coba lagi.', 'error', 'Backup')");
+                    return;
                 }
 
+                // 2. Simpan ke penyimpanan publik.
+                //    Android 10+ wajib lewat MediaStore, File API ke folder Download ditolak sistem.
+                //    Android 9 ke bawah: folder app di penyimpanan eksternal (tanpa izin tambahan).
+                String where =
+                    android.os.Build.VERSION.SDK_INT >= 29
+                        ? saveToDownloads(tmp, name)
+                        : saveToAppExternal(tmp, name);
+
+                if (where == null) {
+                    eval("showToast('Gagal menyimpan file backup.', 'error', 'Backup')");
+                    return;
+                }
+
+                eval(
+                    "showToast('Tersimpan di "
+                    + esc(where)
+                    + ". Token Telegram tidak ikut ter-backup.', "
+                    + "'success', 'Backup Berhasil')"
+                );
+
             } catch (Exception e) {
-                eval("showToast('Backup gagal.', 'error')");
+                eval("showToast('Backup gagal.', 'error', 'Backup')");
+
+            } finally {
+                tmp.delete();
             }
         }).start();
+    }
+
+    private static void copyStream(java.io.InputStream in, java.io.OutputStream out)
+        throws java.io.IOException {
+
+        byte[] buf = new byte[8192];
+        int len;
+
+        while ((len = in.read(buf)) > 0) {
+            out.write(buf, 0, len);
+        }
+
+        out.flush();
+    }
+
+    // Android 10+: tulis ke Download/Pantau/ lewat MediaStore (tanpa izin storage).
+    @android.annotation.TargetApi(29)
+    private String saveToDownloads(java.io.File src, String name)
+        throws java.io.IOException {
+
+        android.content.ContentResolver cr = ctx.getContentResolver();
+
+        android.content.ContentValues v = new android.content.ContentValues();
+
+        v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+        v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+        v.put(
+            android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+            android.os.Environment.DIRECTORY_DOWNLOADS + "/Pantau"
+        );
+
+        // File disembunyikan sampai selesai ditulis.
+        v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+
+        android.net.Uri uri = cr.insert(
+            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            v
+        );
+
+        if (uri == null) return null;
+
+        try (java.io.OutputStream out = cr.openOutputStream(uri);
+             java.io.FileInputStream in = new java.io.FileInputStream(src)) {
+
+            if (out == null) {
+                throw new java.io.IOException("stream null");
+            }
+
+            copyStream(in, out);
+
+        } catch (java.io.IOException e) {
+            // Buang file setengah jadi.
+            cr.delete(uri, null, null);
+            throw e;
+        }
+
+        android.content.ContentValues done = new android.content.ContentValues();
+
+        done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+        cr.update(uri, done, null, null);
+
+        return "Download/Pantau/" + name;
+    }
+
+    // Android 9 ke bawah: Android/data/<package>/files/Pantau/.
+    private String saveToAppExternal(java.io.File src, String name)
+        throws java.io.IOException {
+
+        java.io.File base = ctx.getExternalFilesDir(null);
+
+        if (base == null) return null;
+
+        java.io.File dir = new java.io.File(base, "Pantau");
+
+        if (!dir.exists() && !dir.mkdirs()) return null;
+
+        try (java.io.FileInputStream in = new java.io.FileInputStream(src);
+             java.io.FileOutputStream out =
+                 new java.io.FileOutputStream(new java.io.File(dir, name))) {
+
+            copyStream(in, out);
+        }
+
+        return "Android/data/" + ctx.getPackageName() + "/files/Pantau/" + name;
     }
 
     // ===== RESTORE DATABASE =====

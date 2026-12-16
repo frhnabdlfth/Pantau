@@ -1,8 +1,8 @@
 # PRD - PANTAU
 **Product Requirements Document**
-Versi: 1.2.1 - Revisi Terakhir
-Tanggal: 15 Des 2026
-Status: Fase 1-3 Selesai, Fase 4 Kode Selesai (belum dites di HP), Fase 5 Belum Mulai
+Versi: 1.2.4 - Revisi Terakhir
+Tanggal: 16 Des 2026
+Status: Fase 1-3 Selesai, Fase 4 Kode Selesai (belum dites di HP), Fase 5 Sebagian Selesai
 
 ## 1. Gambaran Produk
 **Pantau** adalah aplikasi Android monitoring lokal, local-first, sideload. Buat mantau website, server, dan IP lokal. Kalo DOWN, kirim notif ke Telegram.
@@ -63,7 +63,7 @@ Bukan SaaS, bukan server 24/7. Monitoring jalan selama app / service Android jal
 - **Service:** Start / Stop Monitoring, tombol Matikan Battery Optimization
 - **Storage:** Total Monitor, Riwayat Tersimpan, Insiden Terbuka, Ukuran DB, Retensi 30 hari, Refresh, Bersihkan Riwayat Lama, Backup Database ke `Download/Pantau/`, Restore Database dari file `.db`
 - **Incidents:** List incident OPEN / RESOLVED
-- **Info:** Versi 1.2.1 (Fase 4 + restore), Database v1
+- **Info:** Versi 1.2.4 (Fase 4 + restore + UI), Database v1
 
 ## 5. Logika Monitoring - REVISI PENTING
 
@@ -103,10 +103,14 @@ Storage Stats, Cleanup, Backup DB, Incidents.
 - Cek Token + Chat ID valid sebelum Start
 - Test Notification beneran kepanggil & ada log sukses/gagal
 
-### Fase 5 - Polish & Release [BELUM MULAI]
-- Export / Import DB
-- Dark mode final, animasi final
-- APK release, versioning, changelog
+### Fase 5 - Polish & Release [SEBAGIAN SELESAI]
+- [x] Export / Import DB (Backup dan Restore Database)
+- [x] Dark mode final (ikon status, badge, border, kontrol form)
+- [x] Animasi final (ripple mengikuti bentuk tombol, tanpa render ulang berkedip)
+- [x] Versioning dan changelog (`CHANGELOG.md`)
+- [x] Workflow APK release bertanda tangan (butuh secret keystore di GitHub)
+- [ ] Tes di perangkat nyata: seluruh poin Fase 4, acceptance Fase 3, Backup lalu Restore
+- [ ] Rilis APK release pertama (setelah tes lulus)
 
 ## 8. Batasan & Risiko
 - Android bisa kill service: Force Stop, Battery Optimization, HP mati.
@@ -178,3 +182,26 @@ Belum dites di perangkat: semua poin di atas, ditambah acceptance Fase 3 yang ma
 - Token Telegram tetap tidak ikut backup/restore (Keystore perangkat). Chat ID ikut karena ada di `app_settings`.
 - Perbaikan: `backupDatabase` sekarang benar-benar menjalankan `PRAGMA wal_checkpoint` (sebelumnya cursor tidak pernah dieksekusi, isi WAL bisa tertinggal di luar file backup).
 - Perbaikan: checkbox "Izinkan IP Lokal / Privat" dimuat dari database saat app dibuka (`getAllowLocalIp`), sebelumnya selalu tampil mati setelah app dibuka ulang.
+
+## 13. Perubahan v1.2.2 (15 Des 2026) - UI/UX sentuhan
+
+- Kotak highlight bawaan WebView saat elemen disentuh dimatikan (`-webkit-tap-highlight-color: transparent`).
+- Efek ketuk mengikuti bentuk tiap elemen: ripple dari titik sentuh yang dipotong oleh `border-radius` elemen itu sendiri (pill untuk tombol dan tab, lingkaran untuk icon-btn, kartu membulat untuk monitor). Warna ripple mengikuti warna teks, jadi aman di mode terang dan gelap.
+- Status tekan per jenis: Button `.97`, icon-btn `.88`, nav `.94`, segmented `.96`, kartu monitor `.98`.
+- Baris riwayat (class `.monitor` tanpa `onclick`) dan tombol `disabled` tidak mendapat efek tekan. `.mini-card` tidak lagi punya efek tekan karena tidak bisa diklik.
+- Outline fokus hanya untuk keyboard (`:focus-visible`) dan mengikuti bentuk elemen.
+- Perbaikan: daftar monitor dirender ulang tiap polling 5 detik sehingga animasi masuk kartu berulang (berkedip) dan ketukan bisa hilang kalau DOM diganti saat jari menekan. Sekarang render dilewati kalau data sama, ditunda saat jari menekan, dan animasi masuk hanya sekali.
+
+## 14. Perubahan v1.2.3 (16 Des 2026)
+
+- Perbaikan: Backup Database memakai MediaStore (`Download/Pantau/`) di Android 10+. File API langsung ke folder Download ditolak sistem dan tidak ada izin storage di manifest, jadi acceptance "Backup muncul di Download/Pantau/" kemungkinan tidak pernah lulus sebelumnya. Android 9 ke bawah: `Android/data/<package>/files/Pantau/`.
+- Dark mode final: varian gelap untuk `monitor-icon`, `badge`, border `hero`/`stat-row`/`empty`, `color-scheme: dark`, dan warna `--info`.
+- `CHANGELOG.md` ditambahkan.
+
+## 15. Perubahan v1.2.4 (16 Des 2026) - sisa elemen default
+
+Audit semua elemen yang bisa diketuk menemukan dua kelompok yang masih tampil default:
+- Checkbox native (kotak biru) -> switch pill `.switch-row`: track pill, thumb bulat yang melebar saat ditekan, baris pill ikut ripple. `id="allowLocalIp"` dan event `change` tidak berubah.
+- `select` native (4 buah) -> `appearance: none`, panah SVG sendiri (varian terang dan gelap), status tekan `scale(.985)` dengan ring mengikuti bentuk pill. Popup daftar opsi tetap milik Android.
+- Glow overscroll: `overscroll-behavior: none` (CSS) dan `OVER_SCROLL_NEVER` (native).
+- Filter Error Type di Riwayat melengkapi tipe error yang dihasilkan engine.

@@ -137,7 +137,6 @@ main.switching{animation:fadeUp var(--dur) var(--ease)}
 .segmented button.active{background:var(--primary);color:var(--primary-text);transform:scale(1.02)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .mini-card{background:var(--card);border:var(--border);border-radius:var(--radius-md);padding:14px;transition:transform 180ms var(--ease)}
-.mini-card:active{transform:scale(.98)}
 .mini-card span{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
 .mini-card b{font-size:22px;display:block;margin-top:8px}
 .mini-card small{font-size:11px;color:var(--muted)}
@@ -229,6 +228,124 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
   }
 }
 
+
+/* ===== Feedback sentuhan: mengikuti bentuk tiap tombol ===== */
+
+/* Hilangkan kotak biru/abu-abu bawaan WebView saat elemen disentuh */
+*{-webkit-tap-highlight-color:transparent}
+
+/* Elemen yang bisa ditekan: efek dipotong mengikuti border-radius masing-masing
+   (pill untuk tombol, lingkaran untuk icon-btn, kartu membulat untuk monitor) */
+.btn,.icon-btn,nav button,.segmented button,.monitor,.switch-row{
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  touch-action:manipulation;
+}
+
+/* Outline fokus hanya untuk keyboard, bentuknya mengikuti radius elemen */
+button:focus{outline:none}
+button:focus-visible,.monitor:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+
+/* Status tekan per jenis tombol */
+.btn:active{transform:scale(.97)}
+.icon-btn:active{transform:scale(.88)}
+nav button:active{transform:scale(.94)}
+.segmented button:active{transform:scale(.96)}
+.monitor:active{transform:scale(.98)}
+.switch-row:active{transform:scale(.98)}
+
+/* Baris riwayat memakai class .monitor tapi tidak bisa diklik */
+.monitor:not([onclick]){cursor:default}
+.monitor:not([onclick]):active{transform:none;box-shadow:none}
+
+/* Ripple dari titik sentuh, warnanya mengikuti warna teks tombol (aman di mode gelap) */
+.ripple{
+  position:absolute;
+  border-radius:50%;
+  background:currentColor;
+  opacity:.22;
+  pointer-events:none;
+  transform:scale(0);
+  animation:rippleIn 460ms var(--ease) forwards;
+  transition:opacity 360ms ease;
+  z-index:0;
+}
+.ripple.out{opacity:0}
+.monitor .ripple{opacity:.10}
+@keyframes rippleIn{to{transform:scale(1)}}
+
+/* Animasi masuk kartu hanya saat pertama kali tampil, bukan tiap polling 5 detik */
+body.rendered .monitor{animation:none}
+
+
+/* ===== Dark mode final ===== */
+[data-theme="dark"]{color-scheme:dark;--info:#60A5FA}
+[data-theme="dark"] .hero{border-color:rgba(255,255,255,.10)}
+[data-theme="dark"] .stat-row{border-bottom-color:rgba(255,255,255,.08)}
+[data-theme="dark"] .empty{border-color:rgba(255,255,255,.18)}
+[data-theme="dark"] .monitor-icon.up{background:rgba(52,211,153,.16);color:#4ADE80}
+[data-theme="dark"] .monitor-icon.down{background:rgba(248,113,113,.18);color:#F87171}
+[data-theme="dark"] .monitor-icon.unknown{background:rgba(154,174,187,.16);color:var(--muted)}
+[data-theme="dark"] .monitor-icon.checking{background:rgba(96,165,250,.18);color:#93C5FD}
+[data-theme="dark"] .badge.up{background:rgba(52,211,153,.16);color:#86EFAC}
+[data-theme="dark"] .badge.down{background:rgba(248,113,113,.18);color:#FCA5A5}
+[data-theme="dark"] .badge.unknown{background:rgba(154,174,187,.16);color:var(--muted)}
+[data-theme="dark"] .badge.no-internet{background:rgba(251,191,36,.16);color:#FCD34D}
+[data-theme="dark"] .badge.checking{background:rgba(96,165,250,.18);color:#BFDBFE}
+
+
+/* ===== Switch (pengganti checkbox biru bawaan) - bentuk pill, thumb melebar saat ditekan ===== */
+.switch-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:16px;padding:12px 14px;
+  background:var(--card);border:var(--border);border-radius:var(--radius-pill);
+  font-size:14px;font-weight:600;cursor:pointer;
+  transition:transform 150ms var(--ease);
+}
+.switch{position:relative;width:46px;height:28px;flex:none}
+.switch input{
+  position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;padding:0;
+  opacity:0;cursor:pointer;border-radius:99px;box-shadow:none;
+  -webkit-appearance:none;appearance:none;
+}
+.switch input:focus{box-shadow:none}
+.switch i{
+  position:absolute;inset:0;border-radius:99px;
+  background:rgba(16,24,32,.22);
+  transition:background 200ms var(--ease);
+}
+.switch i::after{
+  content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);
+  transition:transform 220ms var(--ease), width 160ms var(--ease);
+}
+.switch input:checked + i{background:var(--success)}
+.switch input:checked + i::after{transform:translateX(18px)}
+.switch input:active + i::after{width:26px}
+.switch input:checked:active + i::after{transform:translateX(14px)}
+.switch input:focus-visible + i{outline:2px solid var(--info);outline-offset:2px}
+[data-theme="dark"] .switch i{background:rgba(255,255,255,.22)}
+
+/* ===== Dropdown: panah sendiri + status tekan mengikuti bentuk pill ===== */
+select{
+  -webkit-appearance:none;appearance:none;cursor:pointer;padding-right:42px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6B77' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 16px center;background-size:14px;
+  transition:box-shadow 180ms var(--ease), transform 150ms var(--ease);
+}
+select:active{transform:scale(.985);box-shadow:0 0 0 2px var(--primary)}
+[data-theme="dark"] select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AAEBB' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+option{background:var(--card);color:var(--text)}
+
+/* Matikan glow overscroll bawaan di ujung scroll */
+html,body{overscroll-behavior:none}
+
 </style>
 </head>
 <body>
@@ -311,7 +428,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     <select id="historyFilter"><option value="0">Semua Monitor</option></select>
     <div class="form-row">
       <div><label>Status</label><select id="historyStatus"><option value="ALL">Semua Status</option><option value="UP">UP</option><option value="DOWN">DOWN</option><option value="TIMEOUT">TIMEOUT</option><option value="DNS_ERROR">DNS_ERROR</option><option value="CONNECTION_REFUSED">CONNECTION_REFUSED</option><option value="TLS_ERROR">TLS_ERROR</option><option value="NETWORK_UNAVAILABLE">NETWORK_UNAVAILABLE</option></select></div>
-      <div><label>Error Type</label><select id="historyError"><option value="ALL">Semua Error</option><option value="TIMEOUT">TIMEOUT</option><option value="DNS_ERROR">DNS_ERROR</option><option value="TLS_ERROR">TLS_ERROR</option></select></div>
+      <div><label>Error Type</label><select id="historyError"><option value="ALL">Semua Error</option><option value="TIMEOUT">TIMEOUT</option><option value="DNS_ERROR">DNS_ERROR</option><option value="TLS_ERROR">TLS_ERROR</option><option value="CONNECTION_REFUSED">CONNECTION_REFUSED</option><option value="HTTP_STATUS">HTTP_STATUS</option><option value="NO_ROUTE">NO_ROUTE</option><option value="TOO_MANY_REDIRECTS">TOO_MANY_REDIRECTS</option><option value="REDIRECT_ERROR">REDIRECT_ERROR</option></select></div>
     </div>
     <button class="btn" style="margin-top:10px" onclick="loadHistoryFiltered()">
       <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
@@ -337,7 +454,10 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     </div>
     <label>Retry sebelum DOWN (0 = tanpa retry)</label>
     <input id="defaultRetry" type="number" value="2" min="0" max="10">
-    <label><input type="checkbox" id="allowLocalIp" style="width:auto"> Izinkan IP Lokal / Privat</label>
+    <label class="switch-row">
+      <span>Izinkan IP Lokal / Privat</span>
+      <span class="switch"><input type="checkbox" id="allowLocalIp"><i></i></span>
+    </label>
 
     <div class="warning-box" style="margin-top:8px">
       <span class="ic sm"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span>
@@ -384,7 +504,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
       <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
       <span class="btn-text">Restore Database</span>
     </button>
-    <p style="color:var(--muted);font-size:12px;margin-top:8px">Backup disimpan ke Download/Pantau/. Restore: pilih file .db hasil backup, data saat ini akan ditimpa. Token Telegram tidak ikut ter-backup. Setelah restore di HP lain, input ulang Bot Token.</p>
+    <p style="color:var(--muted);font-size:12px;margin-top:8px">Backup disimpan ke Download/Pantau/ (Android 9 ke bawah: Android/data/.../files/Pantau/). Restore: pilih file .db hasil backup, data saat ini akan ditimpa. Token Telegram tidak ikut ter-backup. Setelah restore di HP lain, input ulang Bot Token.</p>
 
     <h2>Keandalan Service</h2>
     <button class="btn secondary" onclick="callBridge('requestBatteryExemption')">Matikan Battery Optimization</button>
@@ -395,7 +515,7 @@ nav button.active{background:var(--primary);color:var(--primary-text);font-weigh
     <button class="btn secondary" style="margin-top:8px" onclick="loadIncidents()">Lihat Incidents</button>
 
     <h2>Info</h2>
-    <p style="font-size:13px;color:var(--muted)">Versi: <b style="color:var(--text)">1.2.1 (Fase 4 - Telegram + Restore)</b><br>Database: <b style="color:var(--text)">v1</b> • Sideload • Local-first</p>
+    <p style="font-size:13px;color:var(--muted)">Versi: <b style="color:var(--text)">1.2.4 (Fase 4 + Restore + UI)</b><br>Database: <b style="color:var(--text)">v1</b> • Sideload • Local-first</p>
   </div>
 </main>
 
@@ -517,7 +637,10 @@ let state = {
   telegramChatId: '',
   pendingTelegramTest: false,
   historyRange: 'month',
-  page: 'dashboard'
+  page: 'dashboard',
+  pressing: false,
+  deferredMonitors: null,
+  lastMonitorsJson: null
 };
 
 function defaultPortFor(type){
@@ -1020,7 +1143,22 @@ function onTelegramStatus(json){
     document.getElementById('telegramStatus').textContent = txt;
   }catch(e){}
 }
-function onMonitorsLoaded(json){ try{ state.monitors = JSON.parse(json)||[]; renderMonitors(); if(state.page==='settings') callBridge('getStorageStats'); }catch(e){} }
+function onMonitorsLoaded(json){
+  try{
+    // Jangan ganti isi layar saat jari sedang menekan, supaya ketukan tidak hilang.
+    if(state.pressing){ state.deferredMonitors = json; return; }
+
+    // Data sama dengan sebelumnya: tidak perlu render ulang (hindari kedip tiap 5 detik).
+    if(json === state.lastMonitorsJson) return;
+    state.lastMonitorsJson = json;
+
+    state.monitors = JSON.parse(json)||[];
+    renderMonitors();
+    document.body.classList.add('rendered');
+
+    if(state.page==='settings') callBridge('getStorageStats');
+  }catch(e){}
+}
 function onServiceStatus(running){
   state.serviceRunning = !!running;
   document.getElementById('serviceBtnText').textContent = running ? 'Stop Monitoring' : 'Start Monitoring';
@@ -1097,6 +1235,84 @@ document.addEventListener('DOMContentLoaded', ()=>{
   setInterval(()=>{ if(!document.hidden) loadMonitors(); }, 5000);
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) loadMonitors(); });
 });
+// ===== Ripple + status tekan: efek mengikuti bentuk tombol (pill, lingkaran, kartu) =====
+(function(){
+  const PRESSABLE = '.btn,.icon-btn,nav button,.segmented button,.monitor,.switch-row';
+
+  // Dipanggil saat jari diangkat: lepas kunci render dan terapkan data yang tertunda.
+  function endPress(){
+    state.pressing = false;
+
+    // Beri waktu event click berjalan dulu sebelum DOM diganti.
+    setTimeout(()=>{
+      if(state.pressing || !state.deferredMonitors) return;
+
+      const j = state.deferredMonitors;
+      state.deferredMonitors = null;
+      onMonitorsLoaded(j);
+    }, 80);
+  }
+
+  document.addEventListener('pointerdown', e=>{
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const el = e.target.closest(PRESSABLE);
+
+    if(!el || el.disabled) return;
+
+    // Baris riwayat memakai class .monitor tapi tidak bisa diklik.
+    if(el.classList.contains('monitor') && !el.hasAttribute('onclick')) return;
+
+    state.pressing = true;
+
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Diameter = 2x jarak ke sudut terjauh, supaya ripple menutupi seluruh bentuk tombol.
+    const d = Math.ceil(
+      Math.hypot(Math.max(x, rect.width - x), Math.max(y, rect.height - y)) * 2
+    );
+
+    const rp = document.createElement('span');
+    rp.className = 'ripple';
+    rp.style.width = d + 'px';
+    rp.style.height = d + 'px';
+    rp.style.left = (x - d / 2) + 'px';
+    rp.style.top = (y - d / 2) + 'px';
+    el.appendChild(rp);
+
+    const born = performance.now();
+    let released = false;
+    let safety = null;
+
+    const release = ()=>{
+      if(released) return;
+      released = true;
+
+      document.removeEventListener('pointerup', release, true);
+      document.removeEventListener('pointercancel', release, true);
+      clearTimeout(safety);
+
+      // Ripple minimal tampil ~260 ms, lalu memudar dan dihapus.
+      const wait = Math.max(0, 260 - (performance.now() - born));
+
+      setTimeout(()=>{
+        rp.classList.add('out');
+        setTimeout(()=>rp.remove(), 380);
+      }, wait);
+
+      endPress();
+    };
+
+    // pointercancel muncul saat jari mulai scroll, jadi ripple tidak nyangkut.
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
+
+    // Pengaman kalau event lepas tidak pernah datang.
+    safety = setTimeout(release, 2000);
+  }, true);
+})();
 </script>
 </body>
 </html>
